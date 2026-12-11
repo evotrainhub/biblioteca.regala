@@ -511,7 +511,7 @@
     /* Historical Info Card */
     #info-card {
       position: fixed;
-      bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px));
+      bottom: max(20px, env(safe-area-inset-bottom));
       left: max(16px, env(safe-area-inset-left));
       z-index: 25;
       width: min(350px, calc(100vw - 32px));
@@ -727,8 +727,10 @@
 
     .doc-sheet {
       width: min(640px, 94vw);
-      max-height: 88vh;
+      max-height: 92vh;
       overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #8b6132 transparent;
       background: linear-gradient(165deg, #f3e8d2 0%, #e2cfa8 100%);
       color: #281a0e;
       border-radius: 12px;
@@ -755,6 +757,7 @@
 
     .doc-map-img {
       width: 100%;
+      height: auto;
       border-radius: 8px;
       border: 1.5px solid rgba(92, 58, 24, 0.45);
       margin: 10px 0 12px;
@@ -766,73 +769,7 @@
       display: block;
     }
 
-    /* Clean, Minimal Bottom Quick Bar */
-    .control-bar {
-      position: fixed;
-      bottom: max(14px, env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 24;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 8px 11px;
-      border-radius: 15px;
-      background: var(--glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-gold);
-      box-shadow: var(--shadow-deep);
-      max-width: calc(100vw - 20px);
-    }
-
-    .btn {
-      appearance: none;
-      border: 1px solid rgba(207, 165, 94, 0.28);
-      background: rgba(255, 245, 230, 0.04);
-      color: var(--text-main);
-      font-family: 'Inter', system-ui, sans-serif;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 7px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .btn:hover {
-      background: rgba(207, 165, 94, 0.16);
-      border-color: var(--border-gold-bright);
-      color: var(--gold-light);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, rgba(176, 130, 56, 0.94), rgba(132, 90, 32, 0.96));
-      border-color: rgba(237, 210, 160, 0.65);
-      color: #140d06;
-      font-weight: 600;
-      box-shadow: 0 4px 16px rgba(176, 130, 56, 0.26);
-    }
-
-    .btn-primary:hover {
-      background: linear-gradient(135deg, rgba(205, 158, 82, 0.96), rgba(156, 108, 42, 0.96));
-      color: #100a04;
-    }
-
-    .btn.active-toggle {
-      background: rgba(207, 165, 94, 0.22);
-      border-color: var(--border-gold-bright);
-      color: var(--gold-light);
-    }
-
     @media (max-width: 680px) {
-      .btn { font-size: 11px; padding: 6px 9px; }
       #menu-toggle-top span.label-txt { display: none; }
     }
   </style>
@@ -937,6 +874,7 @@
         <button class="menu-item active-item" id="mood-evening">🌙 Seară regală</button>
         <button class="menu-item" id="mood-morning">☀️ Dimineață</button>
         <button class="menu-item" id="mood-vigil" style="grid-column: span 2;">🕯️ Veghe nocturnă (Doar lampa & pasajul)</button>
+        <button class="menu-item active-item" id="m-hotspots" style="grid-column: span 2;">✦ Puncte istorice: Afișate</button>
       </div>
     </div>
 
@@ -1006,21 +944,11 @@
         </div>
         <button class="journal-close" id="doc-close" aria-label="Închide documentul">✕</button>
       </div>
-      <img class="doc-map-img" id="doc-map-img" alt="Harta Regatului României la 1900" />
+      <canvas class="doc-map-img" id="doc-map-canvas" width="1024" height="768" aria-label="Harta Regatului României la 1900"></canvas>
       <p class="journal-text" id="doc-body" style="min-height: auto;"></p>
       <div class="journal-sig" id="doc-sig"></div>
     </div>
   </div>
-
-  <!-- Minimal Bottom Museum Bar -->
-  <nav class="control-bar" aria-label="Controale principale">
-    <button class="btn btn-primary" id="btn-door">🔑 Deschide ușa secretă</button>
-    <button class="btn" id="btn-climb">🪜 Urcă pe scară</button>
-    <button class="btn" id="btn-mood">🌙 Seară regală</button>
-    <button class="btn active-toggle" id="btn-hotspots">✦ Puncte istorice</button>
-    <button class="btn" id="btn-reset">↺ Resetare cameră</button>
-    <button class="btn" id="btn-audio">🎵 Vals & Sunet: Oprit</button>
-  </nav>
 
   <script type="module">
     import * as THREE from 'three';
@@ -1053,7 +981,8 @@
         dhMood: 'Atmosferă & Iluminare',
         dhMusic: 'Muzică de Salon (Gramofon 1900)',
         dhSecrets: 'Secretele Bibliotecii (8)',
-        mTrigger: '📕 Trage cartea-declanșator (Raftul de Nord)',
+        mTrigger: '🔑 Deschide ușa secretă (Cartea-declanșator)',
+        mTriggerClose: '🚪 Închide ușa secretă (Raftul de Nord)',
         mLetter: '✉️ Deschide scrisoarea cu sigiliu de ceară roșie',
         mMap: '🗺️ Cercetează Harta Regatului României (1900)',
         mJournal: '📖 Răsfoiește Jurnalul Regelui Carol I',
@@ -1083,8 +1012,8 @@
         btnDoorOpen: '🔑 Deschide ușa secretă',
         btnDoorClose: '🚪 Închide ușa secretă',
         btnClimb: '🪜 Urcă pe scară',
-        btnHotspotsOn: '✦ Puncte istorice',
-        btnHotspotsOff: '✧ Puncte istorice',
+        btnHotspotsOn: '✦ Puncte istorice: Afișate',
+        btnHotspotsOff: '✧ Puncte istorice: Ascunse',
         btnReset: '↺ Resetare cameră',
         btnAudioOn: '🎵 Vals: Pornit',
         btnAudioOff: '🔇 Vals & Sunet: Oprit',
@@ -1213,7 +1142,8 @@
         dhMood: 'Atmosphere & Lighting',
         dhMusic: 'Salon Music (1900 Gramophone)',
         dhSecrets: 'Library Secrets (8)',
-        mTrigger: '📕 Pull the trigger book (North Shelf)',
+        mTrigger: '🔑 Open Secret Door (Pull trigger book)',
+        mTriggerClose: '🚪 Close Secret Door (North Shelf)',
         mLetter: '✉️ Break red wax seal on confidential letter',
         mMap: '🗺️ Inspect Map of the Kingdom of Romania (1900)',
         mJournal: '📖 Read King Carol I’s Private Journal',
@@ -1243,8 +1173,8 @@
         btnDoorOpen: '🔑 Open Secret Door',
         btnDoorClose: '🚪 Close Secret Door',
         btnClimb: '🪜 Climb Stairs',
-        btnHotspotsOn: '✦ Historical Hotspots',
-        btnHotspotsOff: '✧ Historical Hotspots',
+        btnHotspotsOn: '✦ Historical Hotspots: Shown',
+        btnHotspotsOff: '✧ Historical Hotspots: Hidden',
         btnReset: '↺ Reset Camera',
         btnAudioOn: '🎵 Waltz: On',
         btnAudioOff: '🔇 Waltz & Sound: Off',
@@ -2242,6 +2172,25 @@
       '../peles_library.glb'
     ];
 
+    function drawMapTextureToModalCanvas(tex) {
+      if (!tex) return false;
+      const src = (tex.source && tex.source.data) || tex.image;
+      if (!src) return false;
+      const canvas = document.getElementById('doc-map-canvas');
+      if (!canvas) return false;
+      const w = src.width || src.videoWidth || 1024;
+      const h = src.height || src.videoHeight || 768;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(src, 0, 0, w, h);
+      canvas.dataset.ready = '1';
+      return true;
+    }
+
+    let mapMeshRef = null;
+
     function onGlbLoaded(gltf) {
       const model = gltf.scene;
       model.traverse((obj) => {
@@ -2273,17 +2222,9 @@
                 m.emissive = new THREE.Color(0xd8c39b);
                 m.emissiveIntensity = MOODS.evening.stainedGlassEmissive;
               }
-              if (m.name === 'Mat_MapRomania1900' && m.map && m.map.image) {
-                try {
-                  const img = m.map.image;
-                  const c = document.createElement('canvas');
-                  c.width = img.width || 1024;
-                  c.height = img.height || 768;
-                  c.getContext('2d').drawImage(img, 0, 0);
-                  document.getElementById('doc-map-img').src = c.toDataURL('image/jpeg', 0.9);
-                } catch (_) {
-                  document.getElementById('doc-map-img').src = './textures/tex_map_romania_1900.jpg';
-                }
+              if ((obj.name === 'MapRomania1900' || (m.name && m.name.includes('MapRomania'))) && m.map) {
+                mapMeshRef = m.map;
+                drawMapTextureToModalCanvas(m.map);
               }
               if (m.name === 'Mat_LampShade') deskLampShadeMat = m;
               if (m.name === 'Mat_SconceGlass') sconceGlassMat = m;
@@ -2451,7 +2392,7 @@
     const docTitle = document.getElementById('doc-title');
     const docBody = document.getElementById('doc-body');
     const docSig = document.getElementById('doc-sig');
-    const docMapImg = document.getElementById('doc-map-img');
+    const docMapCanvas = document.getElementById('doc-map-canvas');
 
     function renderDocModal() {
       if (!activeDocMode) return;
@@ -2460,7 +2401,10 @@
       docTitle.textContent = d.title;
       docBody.textContent = d.body;
       docSig.textContent = d.sig;
-      docMapImg.classList.toggle('visible', activeDocMode === 'map');
+      if (activeDocMode === 'map' && mapMeshRef && !docMapCanvas.dataset.ready) {
+        drawMapTextureToModalCanvas(mapMeshRef);
+      }
+      docMapCanvas.classList.toggle('visible', activeDocMode === 'map');
     }
 
     function openSealedLetter() {
@@ -2608,33 +2552,21 @@
     // =========================================================================
     // 9. UI ACTIONS, EXPLORER DRAWER & WALTZ CONTROLS
     // =========================================================================
-    const btnDoor = document.getElementById('btn-door');
-    const btnClimb = document.getElementById('btn-climb');
-    const btnMood = document.getElementById('btn-mood');
-    const btnHotspots = document.getElementById('btn-hotspots');
-    const btnReset = document.getElementById('btn-reset');
-    const btnAudio = document.getElementById('btn-audio');
     const musicIndicator = document.getElementById('music-indicator');
     const interactHint = document.getElementById('interact-hint');
     const drawer = document.getElementById('explorer-drawer');
     const menuToggleTop = document.getElementById('menu-toggle-top');
+    const mTriggerBtn = document.getElementById('m-trigger');
+    const mHotspotsBtn = document.getElementById('m-hotspots');
 
     menuToggleTop.addEventListener('click', () => {
       const open = drawer.classList.toggle('open');
       menuToggleTop.setAttribute('aria-expanded', String(open));
     });
 
-    function getMoodLabel(key) {
-      if (key === 'morning') return t().moodMorning;
-      if (key === 'vigil') return t().moodVigil;
-      return t().moodEvening;
-    }
-
     function syncAudioUI() {
       const playing = audio.enabled && audio.waltzPlaying;
       const trackTitle = t().waltzTitles[audio.waltzKey];
-      btnAudio.textContent = audio.enabled ? t().btnAudioOn : t().btnAudioOff;
-      btnAudio.classList.toggle('active-toggle', audio.enabled);
       musicIndicator.textContent = `🎵 ${trackTitle}`;
       musicIndicator.classList.toggle('playing', playing);
       document.getElementById('waltz-ivanovici').classList.toggle('active-item', playing && audio.waltzKey === 'ivanovici');
@@ -2643,7 +2575,6 @@
 
     function setMood(moodKey) {
       currentMoodKey = moodKey;
-      btnMood.textContent = getMoodLabel(moodKey);
       ['evening', 'morning', 'vigil'].forEach((k) => {
         document.getElementById('mood-' + k).classList.toggle('active-item', k === moodKey);
       });
@@ -2655,7 +2586,8 @@
       triggerTarget = isDoorOpen ? 1 : 0;
       if (!isDoorOpen) inStairClimbView = false;
 
-      btnDoor.textContent = isDoorOpen ? t().btnDoorClose : t().btnDoorOpen;
+      mTriggerBtn.textContent = isDoorOpen ? t().mTriggerClose : t().mTrigger;
+      mTriggerBtn.classList.toggle('active-item', isDoorOpen);
       audio.playSecretDoorSound(isDoorOpen);
       if (isDoorOpen) markSecret('door');
 
@@ -2727,7 +2659,7 @@
       document.getElementById('dh-music').textContent = tr.dhMusic;
       document.getElementById('dh-secrets').textContent = tr.dhSecrets;
 
-      document.getElementById('m-trigger').textContent = tr.mTrigger;
+      document.getElementById('m-trigger').textContent = isDoorOpen ? tr.mTriggerClose : tr.mTrigger;
       document.getElementById('m-letter').textContent = tr.mLetter;
       document.getElementById('m-map').textContent = tr.mMap;
       document.getElementById('m-journal').textContent = tr.mJournal;
@@ -2761,11 +2693,8 @@
         }
       });
 
-      btnDoor.textContent = isDoorOpen ? tr.btnDoorClose : tr.btnDoorOpen;
-      btnClimb.textContent = tr.btnClimb;
-      btnMood.textContent = getMoodLabel(currentMoodKey);
-      btnHotspots.textContent = hotspotsVisible ? tr.btnHotspotsOn : tr.btnHotspotsOff;
-      btnReset.textContent = tr.btnReset;
+      mHotspotsBtn.textContent = hotspotsVisible ? tr.btnHotspotsOn : tr.btnHotspotsOff;
+      mHotspotsBtn.classList.toggle('active-item', hotspotsVisible);
       syncAudioUI();
 
       hotspotElements.forEach(({ hs, el }) => {
@@ -2785,29 +2714,12 @@
       applyLanguage(currentLang === 'ro' ? 'en' : 'ro');
     });
 
-    // Bottom bar bindings
-    btnDoor.addEventListener('click', () => setSecretDoorState(!isDoorOpen, true));
-    btnClimb.addEventListener('click', climbSecretStairs);
-    btnMood.addEventListener('click', () => {
-      const order = ['evening', 'morning', 'vigil'];
-      const next = order[(order.indexOf(currentMoodKey) + 1) % order.length];
-      setMood(next);
-    });
-    btnHotspots.addEventListener('click', () => {
+    // Hotspots toggle inside Explorer Drawer
+    mHotspotsBtn.addEventListener('click', () => {
       hotspotsVisible = !hotspotsVisible;
-      btnHotspots.classList.toggle('active-toggle', hotspotsVisible);
-      btnHotspots.textContent = hotspotsVisible ? t().btnHotspotsOn : t().btnHotspotsOff;
+      mHotspotsBtn.classList.toggle('active-item', hotspotsVisible);
+      mHotspotsBtn.textContent = hotspotsVisible ? t().btnHotspotsOn : t().btnHotspotsOff;
       if (!hotspotsVisible) closeInfoCard();
-    });
-    btnReset.addEventListener('click', () => {
-      closeInfoCard();
-      inStairClimbView = false;
-      startCameraGlide(CAM_VIEWS.overview.pos, CAM_VIEWS.overview.target, 1.25);
-    });
-    btnAudio.addEventListener('click', () => {
-      const on = audio.toggleMaster();
-      syncAudioUI();
-      if (on) markSecret('waltz');
     });
 
     // Explorer Drawer bindings
