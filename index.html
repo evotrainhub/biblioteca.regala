@@ -1006,7 +1006,7 @@
         </div>
         <button class="journal-close" id="doc-close" aria-label="Închide documentul">✕</button>
       </div>
-      <img class="doc-map-img" id="doc-map-img" src="./textures/tex_map_romania_1900.jpg" alt="Harta Regatului României la 1900" />
+      <img class="doc-map-img" id="doc-map-img" alt="Harta Regatului României la 1900" />
       <p class="journal-text" id="doc-body" style="min-height: auto;"></p>
       <div class="journal-sig" id="doc-sig"></div>
     </div>
@@ -2236,114 +2236,151 @@
     const gltfLoader = new GLTFLoader();
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-    gltfLoader.load(
-      './peles_library.glb?v=5',
-      (gltf) => {
-        const model = gltf.scene;
-        model.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const hasVCol = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color);
+    const GLB_CANDIDATE_PATHS = [
+      './peles_library.glb',
+      './peles-library/peles_library.glb',
+      '../peles_library.glb'
+    ];
 
-            if (obj.material) {
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              mats.forEach((m) => {
-                if (hasVCol) {
-                  m.vertexColors = true;
-                  m.needsUpdate = true;
-                }
-                ['map', 'normalMap', 'roughnessMap'].forEach((k) => {
-                  if (m[k]) {
-                    m[k].anisotropy = maxAniso;
-                    m[k].needsUpdate = true;
-                  }
-                });
-                if (m.normalMap && m.normalScale) {
-                  if (m.name === 'Mat_CarvedPanel' || m.name === 'Mat_LeatherDark') {
-                    m.normalScale.set(1.35, 1.35);
-                  }
-                }
-                if (m.name === 'Mat_StainedGlass') {
-                  stainedGlassMat = m;
-                  m.emissive = new THREE.Color(0xd8c39b);
-                  m.emissiveIntensity = MOODS.evening.stainedGlassEmissive;
-                }
-                if (m.name === 'Mat_LampShade') deskLampShadeMat = m;
-                if (m.name === 'Mat_SconceGlass') sconceGlassMat = m;
-                if (m.name === 'Mat_Brass' || m.name === 'Mat_BrassAged' || m.name === 'Mat_GoldAccent') {
-                  m.envMapIntensity = 1.45;
+    function onGlbLoaded(gltf) {
+      const model = gltf.scene;
+      model.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const hasVCol = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color);
+
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (hasVCol) {
+                m.vertexColors = true;
+                m.needsUpdate = true;
+              }
+              ['map', 'normalMap', 'roughnessMap'].forEach((k) => {
+                if (m[k]) {
+                  m[k].anisotropy = maxAniso;
+                  m[k].needsUpdate = true;
                 }
               });
-            }
+              if (m.normalMap && m.normalScale) {
+                if (m.name === 'Mat_CarvedPanel' || m.name === 'Mat_LeatherDark') {
+                  m.normalScale.set(1.35, 1.35);
+                }
+              }
+              if (m.name === 'Mat_StainedGlass') {
+                stainedGlassMat = m;
+                m.emissive = new THREE.Color(0xd8c39b);
+                m.emissiveIntensity = MOODS.evening.stainedGlassEmissive;
+              }
+              if (m.name === 'Mat_MapRomania1900' && m.map && m.map.image) {
+                try {
+                  const img = m.map.image;
+                  const c = document.createElement('canvas');
+                  c.width = img.width || 1024;
+                  c.height = img.height || 768;
+                  c.getContext('2d').drawImage(img, 0, 0);
+                  document.getElementById('doc-map-img').src = c.toDataURL('image/jpeg', 0.9);
+                } catch (_) {
+                  document.getElementById('doc-map-img').src = './textures/tex_map_romania_1900.jpg';
+                }
+              }
+              if (m.name === 'Mat_LampShade') deskLampShadeMat = m;
+              if (m.name === 'Mat_SconceGlass') sconceGlassMat = m;
+              if (m.name === 'Mat_Brass' || m.name === 'Mat_BrassAged' || m.name === 'Mat_GoldAccent') {
+                m.envMapIntensity = 1.45;
+              }
+            });
           }
+        }
 
-          if (obj.name === 'SecretDoor') secretDoor = obj;
-          if (obj.name === 'TriggerBook') triggerBook = obj;
-          if (obj.name === 'RoyalGlobe_Sphere') globeSphere = obj;
-          if (obj.name === 'GramophoneRecord') gramophoneRecord = obj;
-          if (obj.name === 'ClockPendulum') clockPendulum = obj;
-          if (obj.name === 'ClockHand_Hour') clockHandHour = obj;
-          if (obj.name === 'ClockHand_Minute') clockHandMinute = obj;
+        if (obj.name === 'SecretDoor') secretDoor = obj;
+        if (obj.name === 'TriggerBook') triggerBook = obj;
+        if (obj.name === 'RoyalGlobe_Sphere') globeSphere = obj;
+        if (obj.name === 'GramophoneRecord') gramophoneRecord = obj;
+        if (obj.name === 'ClockPendulum') clockPendulum = obj;
+        if (obj.name === 'ClockHand_Hour') clockHandHour = obj;
+        if (obj.name === 'ClockHand_Minute') clockHandMinute = obj;
 
-          if (obj.name === 'DeskLamp') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'lamp' }); });
-          }
-          if (obj.name === 'OpenBook') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'journal' }); });
-          }
-          if (obj.name === 'SealedLetter') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'letter' }); });
-          }
-          if (obj.name === 'MapRomania1900') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'map' }); });
-          }
-          if (obj.name === 'GrandfatherClock') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'clock' }); });
-          }
-          if (obj.name === 'RoyalGlobe_Sphere') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'globe' }); });
-          }
-          if (obj.name === 'RoyalGramophone') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'gramophone' }); });
-          }
-          if (obj.name === 'RoyalPortrait_Carol') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'portrait' }); });
-          }
-          if (obj.name === 'RoyalPortrait_Elisabeta') {
-            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'queen' }); });
+        if (obj.name === 'DeskLamp') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'lamp' }); });
+        }
+        if (obj.name === 'OpenBook') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'journal' }); });
+        }
+        if (obj.name === 'SealedLetter') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'letter' }); });
+        }
+        if (obj.name === 'MapRomania1900') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'map' }); });
+        }
+        if (obj.name === 'GrandfatherClock') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'clock' }); });
+        }
+        if (obj.name === 'RoyalGlobe_Sphere') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'globe' }); });
+        }
+        if (obj.name === 'RoyalGramophone') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'gramophone' }); });
+        }
+        if (obj.name === 'RoyalPortrait_Carol') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'portrait' }); });
+        }
+        if (obj.name === 'RoyalPortrait_Elisabeta') {
+          obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'queen' }); });
+        }
+      });
+
+      if (triggerBook) {
+        triggerBook.traverse((c) => {
+          if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'triggerBook' });
+        });
+      }
+      if (secretDoor) {
+        secretDoor.traverse((c) => {
+          if (c.isMesh && (!triggerBook || !triggerBook.getObjectById(c.id))) {
+            interactiveMeshes.push({ mesh: c, type: 'door' });
           }
         });
-
-        if (triggerBook) {
-          triggerBook.traverse((c) => {
-            if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'triggerBook' });
-          });
-        }
-        if (secretDoor) {
-          secretDoor.traverse((c) => {
-            if (c.isMesh && (!triggerBook || !triggerBook.getObjectById(c.id))) {
-              interactiveMeshes.push({ mesh: c, type: 'door' });
-            }
-          });
-        }
-
-        scene.add(model);
-        loaderBar.style.width = '100%';
-        setTimeout(() => loaderEl.classList.add('hidden'), 320);
-      },
-      (xhr) => {
-        if (xhr.lengthComputable) {
-          const pct = Math.min(98, Math.round((xhr.loaded / xhr.total) * 100));
-          loaderBar.style.width = pct + '%';
-          loaderStatus.textContent = t().loaderProgress(pct);
-        }
-      },
-      (err) => {
-        console.error('Eroare la încărcarea peles_library.glb:', err);
-        loaderStatus.textContent = t().loaderError;
       }
-    );
+
+      scene.add(model);
+      loaderBar.style.width = '100%';
+      setTimeout(() => loaderEl.classList.add('hidden'), 320);
+    }
+
+    function tryLoadGlb(idx = 0) {
+      const url = GLB_CANDIDATE_PATHS[idx];
+      gltfLoader.load(
+        url,
+        onGlbLoaded,
+        (xhr) => {
+          if (xhr.lengthComputable && xhr.total > 1000) {
+            const pct = Math.min(98, Math.round((xhr.loaded / xhr.total) * 100));
+            loaderBar.style.width = pct + '%';
+            loaderStatus.textContent = t().loaderProgress(pct);
+          }
+        },
+        (err) => {
+          if (idx + 1 < GLB_CANDIDATE_PATHS.length) {
+            tryLoadGlb(idx + 1);
+            return;
+          }
+          console.error('Eroare la încărcarea peles_library.glb:', err);
+          if (window.location.protocol === 'file:') {
+            loaderStatus.textContent = currentLang === 'en'
+              ? 'Cannot load .glb via file:// — please open through a local server or GitHub Pages.'
+              : 'Fișierul .glb nu poate fi deschis direct cu dublu-click (file://). Folosește GitHub Pages sau serverul local.';
+          } else {
+            loaderStatus.textContent = currentLang === 'en'
+              ? 'peles_library.glb was not found next to index.html. Make sure BOTH index.html and peles_library.glb are uploaded in the same folder on GitHub!'
+              : 'Nu s-a găsit peles_library.glb lângă index.html. Asigură-te că ai încărcat AMBELE fișiere (index.html și peles_library.glb) în același folder pe GitHub!';
+          }
+        }
+      );
+    }
+
+    tryLoadGlb(0);
 
     // =========================================================================
     // 7. JOURNAL OF KING CAROL I
