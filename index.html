@@ -1,0 +1,3206 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Castelul Peleș — Biblioteca Regală și Ușa Secretă (1900)</title>
+  <meta name="description" content="Explorează interactiv în 3D Biblioteca Regală a Castelului Peleș (1900), ascultă valsul epocii și descoperă pasajul secret al regelui Carol I." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-dark: #090604;
+      --glass: rgba(14, 10, 7, 0.78);
+      --glass-strong: rgba(12, 8, 6, 0.92);
+      --border-gold: rgba(196, 156, 88, 0.32);
+      --border-gold-bright: rgba(226, 185, 112, 0.68);
+      --gold: #cfa55e;
+      --gold-light: #edd2a0;
+      --text-main: #f3ece2;
+      --text-muted: #bfb19d;
+      --shadow-deep: 0 18px 48px rgba(0, 0, 0, 0.68);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #canvas-container::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 54%, rgba(5, 3, 2, 0.58) 100%);
+      z-index: 2;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: radial-gradient(circle at center, #18100b 0%, #080504 100%);
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-crest {
+      width: 112px;
+      height: 92px;
+      display: grid;
+      place-items: center;
+      color: var(--gold-light);
+      filter: drop-shadow(0 0 18px rgba(217, 178, 111, 0.28));
+      animation: pulseGlow 2.6s ease-in-out infinite;
+    }
+
+    .loader-crest svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .loader-crest .castle-stroke {
+      fill: none;
+      stroke: var(--gold-light);
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      animation: drawCastle 2.2s ease forwards;
+    }
+
+    .loader-crest .castle-detail {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 1.15;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.85;
+    }
+
+    @keyframes drawCastle {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { filter: drop-shadow(0 0 14px rgba(207, 165, 94, 0.20)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 26px rgba(226, 185, 112, 0.46)); transform: scale(1.03); }
+    }
+
+    .loader-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(18px, 3vw, 24px);
+      letter-spacing: 0.08em;
+      color: var(--gold-light);
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    .loader-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .loader-bar-wrap {
+      width: min(280px, 72vw);
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .loader-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #8f682c, var(--gold-light));
+      transition: width 0.2s ease;
+    }
+
+    /* Top-left museum header */
+    .header-badge {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 20;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-gold);
+      box-shadow: var(--shadow-deep);
+      pointer-events: none;
+      max-width: calc(100vw - 90px);
+    }
+
+    .header-badge h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(13px, 1.7vw, 16.5px);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--gold-light);
+      line-height: 1.25;
+    }
+
+    .header-meta {
+      margin-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .secrets-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(207, 165, 94, 0.14);
+      border: 1px solid rgba(207, 165, 94, 0.35);
+      color: var(--gold-light);
+      font-weight: 600;
+      font-size: 10.5px;
+    }
+
+    .music-pill {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(145, 98, 42, 0.24);
+      border: 1px solid rgba(226, 185, 112, 0.42);
+      color: var(--gold-light);
+      font-size: 10.5px;
+      font-style: italic;
+    }
+
+    .music-pill.playing {
+      display: inline-flex;
+    }
+
+    /* Top-Right Language Switcher + Explorer Menu Toggle */
+    .top-right-controls {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 48;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #lang-toggle {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-gold);
+      color: var(--text-muted);
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--shadow-deep);
+      transition: all 0.2s ease;
+    }
+
+    #lang-toggle:hover {
+      border-color: var(--border-gold-bright);
+      background: rgba(34, 23, 14, 0.94);
+    }
+
+    #lang-toggle .lang-opt.active {
+      color: var(--gold-light);
+      text-shadow: 0 0 10px rgba(237, 210, 160, 0.45);
+    }
+
+    #lang-toggle .lang-sep {
+      opacity: 0.38;
+    }
+
+    #menu-toggle-top {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-gold-bright);
+      color: var(--gold-light);
+      font-family: 'Cinzel', serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: var(--shadow-deep);
+      transition: all 0.2s ease;
+    }
+
+    #menu-toggle-top:hover {
+      background: rgba(34, 23, 14, 0.94);
+      transform: translateY(-1px);
+    }
+
+    #explorer-drawer {
+      position: fixed;
+      top: max(64px, calc(env(safe-area-inset-top) + 54px));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 31;
+      width: min(325px, calc(100vw - 28px));
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      padding: 16px 16px 18px;
+      border-radius: 14px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-gold-bright);
+      box-shadow: var(--shadow-deep);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px) scale(0.98);
+      transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+      scrollbar-width: thin;
+      scrollbar-color: var(--gold) transparent;
+    }
+
+    #explorer-drawer.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    .drawer-section {
+      margin-bottom: 14px;
+    }
+
+    .drawer-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .drawer-heading {
+      font-family: 'Cinzel', serif;
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 7px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(207, 165, 94, 0.18);
+    }
+
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .drawer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .menu-item {
+      appearance: none;
+      text-align: left;
+      border: 1px solid rgba(207, 165, 94, 0.22);
+      background: rgba(255, 245, 230, 0.04);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 11.8px;
+      font-weight: 500;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.18s ease;
+    }
+
+    .menu-item:hover {
+      background: rgba(207, 165, 94, 0.16);
+      border-color: var(--border-gold-bright);
+      color: var(--gold-light);
+    }
+
+    .menu-item.active-item {
+      background: rgba(207, 165, 94, 0.22);
+      border-color: var(--border-gold-bright);
+      color: var(--gold-light);
+    }
+
+    .secret-checklist {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .secret-check {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      opacity: 0.55;
+      transition: opacity 0.25s ease, color 0.25s ease;
+    }
+
+    .secret-check.done {
+      opacity: 1;
+      color: var(--gold-light);
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      top: max(76px, calc(env(safe-area-inset-top) + 66px));
+      left: 50%;
+      transform: translate(-50%, -10px);
+      z-index: 35;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 10, 6, 0.92);
+      border: 1px solid var(--border-gold-bright);
+      color: var(--gold-light);
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      box-shadow: var(--shadow-deep);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: calc(100vw - 32px);
+    }
+
+    #toast.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, 0);
+    }
+
+    /* Interactive object hover tooltip */
+    #interact-hint {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(13, 9, 6, 0.88);
+      border: 1px solid var(--border-gold-bright);
+      color: var(--gold-light);
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #interact-hint.visible {
+      opacity: 1;
+    }
+
+    /* 3D Projected Hotspots */
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(237, 210, 160, 0.85);
+      background: rgba(18, 12, 8, 0.82);
+      color: var(--gold-light);
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      transition: transform 0.2s ease, background 0.2s ease, opacity 0.3s ease;
+    }
+
+    .hotspot-pin:hover,
+    .hotspot-pin.active {
+      transform: translate(-50%, -50%) scale(1.18);
+      background: rgba(207, 165, 94, 0.94);
+      color: #16100a;
+    }
+
+    .hotspot-pin.hidden-pin {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Historical Info Card */
+    #info-card {
+      position: fixed;
+      bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px));
+      left: max(16px, env(safe-area-inset-left));
+      z-index: 25;
+      width: min(350px, calc(100vw - 32px));
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-gold-bright);
+      box-shadow: var(--shadow-deep);
+      transform: translateY(8px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
+    }
+
+    #info-card.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .info-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .info-card-kicker {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .info-card-title {
+      font-family: 'Cinzel', serif;
+      font-size: 15.5px;
+      font-weight: 600;
+      color: var(--gold-light);
+      line-height: 1.3;
+    }
+
+    .info-card-close {
+      background: transparent;
+      border: 1px solid var(--border-gold);
+      color: var(--text-muted);
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    .info-card-body {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 16.5px;
+      line-height: 1.5;
+      color: var(--text-main);
+    }
+
+    /* Interactive Royal Journal Modal */
+    #journal-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(6, 4, 2, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #journal-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .journal-book {
+      width: min(560px, 94vw);
+      background: linear-gradient(160deg, #efe3c8 0%, #decba3 100%);
+      color: #2b1d12;
+      border-radius: 12px;
+      border: 3px solid #633e1b;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 0 40px rgba(110, 74, 34, 0.24);
+      padding: 26px 28px 22px;
+      transform: scale(0.95);
+      transition: transform 0.3s ease;
+    }
+
+    #journal-modal.open .journal-book {
+      transform: scale(1);
+    }
+
+    .journal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(92, 58, 24, 0.35);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .journal-date {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #7c4d1e;
+    }
+
+    .journal-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(17px, 2.5vw, 21px);
+      color: #2c1a0d;
+      margin-top: 3px;
+    }
+
+    .journal-close {
+      background: rgba(92, 58, 24, 0.12);
+      border: 1px solid rgba(92, 58, 24, 0.35);
+      color: #3d2410;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+    }
+
+    .journal-text {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(18px, 2.3vw, 20px);
+      line-height: 1.62;
+      color: #2b1d12;
+      min-height: 145px;
+      font-style: italic;
+    }
+
+    .journal-sig {
+      margin-top: 14px;
+      text-align: right;
+      font-family: 'Cinzel', serif;
+      font-size: 13px;
+      color: #5b3716;
+      letter-spacing: 0.06em;
+    }
+
+    .journal-footer {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(92, 58, 24, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .journal-nav-btn {
+      background: #4b2d14;
+      color: #f4e6c9;
+      border: 1px solid #7d5228;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .journal-nav-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .journal-page-num {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      color: #5b3716;
+    }
+
+    /* Confidential Wax-Sealed Dispatch & 1900 Romania Map Modal */
+    #doc-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 46;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(6, 4, 2, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #doc-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .doc-sheet {
+      width: min(640px, 94vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, #f3e8d2 0%, #e2cfa8 100%);
+      color: #281a0e;
+      border-radius: 12px;
+      border: 2.5px solid #6b421b;
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.82), inset 0 0 36px rgba(110, 70, 30, 0.2);
+      padding: 24px 26px;
+      position: relative;
+    }
+
+    .wax-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 30%, #9e1b1e, #5c0c0e);
+      color: #f8e5c0;
+      font-family: 'Cinzel', serif;
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      box-shadow: 0 3px 10px rgba(92, 12, 14, 0.45);
+      margin-bottom: 8px;
+    }
+
+    .doc-map-img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1.5px solid rgba(92, 58, 24, 0.45);
+      margin: 10px 0 12px;
+      display: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .doc-map-img.visible {
+      display: block;
+    }
+
+    /* Clean, Minimal Bottom Quick Bar */
+    .control-bar {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 11px;
+      border-radius: 15px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-gold);
+      box-shadow: var(--shadow-deep);
+      max-width: calc(100vw - 20px);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(207, 165, 94, 0.28);
+      background: rgba(255, 245, 230, 0.04);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(207, 165, 94, 0.16);
+      border-color: var(--border-gold-bright);
+      color: var(--gold-light);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(176, 130, 56, 0.94), rgba(132, 90, 32, 0.96));
+      border-color: rgba(237, 210, 160, 0.65);
+      color: #140d06;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(176, 130, 56, 0.26);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, rgba(205, 158, 82, 0.96), rgba(156, 108, 42, 0.96));
+      color: #100a04;
+    }
+
+    .btn.active-toggle {
+      background: rgba(207, 165, 94, 0.22);
+      border-color: var(--border-gold-bright);
+      color: var(--gold-light);
+    }
+
+    @media (max-width: 680px) {
+      .btn { font-size: 11px; padding: 6px 9px; }
+      #menu-toggle-top span.label-txt { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen with Peleș Castle Contour Illustration -->
+  <div id="loader">
+    <div class="loader-crest" aria-hidden="true">
+      <svg viewBox="0 0 140 110" xmlns="http://www.w3.org/2000/svg">
+        <!-- Terrace base line -->
+        <path class="castle-stroke" d="M10 98 H130 M18 98 V74 L28 54 L38 74 V98 M24 74 H32" />
+        <!-- Left Neo-Renaissance wing & turret -->
+        <path class="castle-stroke" d="M38 98 V66 H56 V98 M38 66 L47 50 L56 66" />
+        <!-- Iconic tall Peleș central clock tower & spire -->
+        <path class="castle-stroke" d="M56 98 V36 H78 V98 M53 36 H81 L67 10 Z M67 4 V10" />
+        <!-- Right royal gable & corner turret -->
+        <path class="castle-stroke" d="M78 98 V60 H102 V98 M78 60 L90 42 L102 60" />
+        <path class="castle-stroke" d="M102 98 V68 L113 46 L124 68 V98 M113 40 V46 M28 48 V54" />
+        <!-- Clock dial, royal portal & mullioned windows -->
+        <circle class="castle-detail" cx="67" cy="46" r="4.5" />
+        <path class="castle-detail" d="M67 46 V43.2 M67 46 L69.2 46" />
+        <path class="castle-detail" d="M62 98 V84 A5 5 0 0 1 72 84 V98" />
+        <path class="castle-detail" d="M45 76 V84 M49 76 V84 M64 60 V69 M70 60 V69 M86 70 V80 M94 70 V80 M111 74 V83 M115 74 V83 M28 79 V87" />
+        <path class="castle-detail" d="M22 103 H118" />
+      </svg>
+    </div>
+    <div class="loader-title" id="loader-title">Castelul Peleș — Biblioteca Regală</div>
+    <div class="loader-sub" id="loader-status">Se încarcă arhiva 3D (1900)…</div>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar" id="loader-bar"></div>
+    </div>
+  </div>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Hotspots -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Hover Hint on Interactive Objects -->
+  <div id="interact-hint">Click pentru a interacționa</div>
+
+  <!-- Discovery Toast -->
+  <div id="toast" role="status"></div>
+
+  <!-- Top-Left Museum Title -->
+  <header class="header-badge">
+    <h1 id="header-title">Castelul Peleș — Biblioteca Regală (1900)</h1>
+    <div class="header-meta">
+      <span class="secrets-pill" id="secrets-counter">✦ Secrete: 0 / 8</span>
+      <span id="walk-hint">Plimbare: W A S D / Săgeți</span>
+      <span class="music-pill" id="music-indicator">🎵 Valurile Dunării (1880)</span>
+    </div>
+  </header>
+
+  <!-- Top-Right Language Switcher & Explorer Menu Toggle -->
+  <div class="top-right-controls">
+    <button id="lang-toggle" type="button" aria-label="Schimbă limba / Switch language" title="Română / English">
+      <span class="lang-opt active" id="lang-ro">RO</span>
+      <span class="lang-sep">|</span>
+      <span class="lang-opt" id="lang-en">EN</span>
+    </button>
+    <button id="menu-toggle-top" type="button" aria-expanded="false" aria-controls="explorer-drawer">
+      <span>☰</span>
+      <span class="label-txt" id="menu-toggle-label">Arhivă & Explorare</span>
+    </button>
+  </div>
+
+  <!-- Collapsible Mysterious Royal Explorer Drawer -->
+  <aside id="explorer-drawer" aria-label="Meniu explorare Castelul Peleș">
+    <div class="drawer-section">
+      <div class="drawer-heading" id="dh-mechanisms">Mecanisme & Obiecte din 1900</div>
+      <div class="drawer-list">
+        <button class="menu-item" id="m-trigger">📕 Trage cartea-declanșator (Raftul de Nord)</button>
+        <button class="menu-item" id="m-letter">✉️ Deschide scrisoarea cu sigiliu de ceară roșie</button>
+        <button class="menu-item" id="m-map">🗺️ Cercetează Harta Regatului României (1900)</button>
+        <button class="menu-item" id="m-journal">📖 Răsfoiește Jurnalul Regelui Carol I</button>
+        <button class="menu-item" id="m-clock">🕰️ Pendula regală de podea (Bătaia orei)</button>
+        <button class="menu-item" id="m-lamp">💡 Întrerupător lampă de birou (Uzina 1883)</button>
+        <button class="menu-item" id="m-globe">🌍 Rotește globul geografic regal</button>
+        <button class="menu-item" id="m-gramophone">🎺 Ascultă gramofonul de salon (Vals 1900)</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-heading" id="dh-views">Deplasare în Încăpere (sau tastele WASD)</div>
+      <div class="drawer-grid">
+        <button class="menu-item" id="v-overview">🏛️ Sala Bibliotecii</button>
+        <button class="menu-item" id="v-threshold">🕯️ Pragul Secret</button>
+        <button class="menu-item" id="v-stairs">🪜 Urcă pe Scară</button>
+        <button class="menu-item" id="v-gallery">🏛️ Galeria de Sus</button>
+        <button class="menu-item" id="v-desk">✒️ Biroul Regelui</button>
+        <button class="menu-item" id="v-clock">🕰️ Pendula Regală</button>
+        <button class="menu-item" id="v-portrait">🖼️ Regele Carol I</button>
+        <button class="menu-item" id="v-queen">🖼️ Regina Elisabeta</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-heading" id="dh-mood">Atmosferă & Iluminare</div>
+      <div class="drawer-grid">
+        <button class="menu-item active-item" id="mood-evening">🌙 Seară regală</button>
+        <button class="menu-item" id="mood-morning">☀️ Dimineață</button>
+        <button class="menu-item" id="mood-vigil" style="grid-column: span 2;">🕯️ Veghe nocturnă (Doar lampa & pasajul)</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-heading" id="dh-music">Muzică de Salon (Gramofon 1900)</div>
+      <div class="drawer-list">
+        <button class="menu-item" id="waltz-ivanovici">🎵 Vals: „Valurile Dunării” (I. Ivanovici, 1880)</button>
+        <button class="menu-item" id="waltz-strauss">🎵 Vals: „Dunărea Albastră” (J. Strauss II)</button>
+        <button class="menu-item" id="waltz-mute">🔇 Liniște (Oprește muzica și sunetul)</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="drawer-heading" id="dh-secrets">Secretele Bibliotecii (8)</div>
+      <div class="secret-checklist">
+        <div class="secret-check" id="chk-door">◇ Ușa secretă</div>
+        <div class="secret-check" id="chk-stairs">◇ Scara ascunsă</div>
+        <div class="secret-check" id="chk-letter">◇ Sigiliul regal</div>
+        <div class="secret-check" id="chk-map">◇ Harta 1900</div>
+        <div class="secret-check" id="chk-journal">◇ Jurnalul regal</div>
+        <div class="secret-check" id="chk-clock">◇ Pendula 1900</div>
+        <div class="secret-check" id="chk-lamp">◇ Lampa 1883</div>
+        <div class="secret-check" id="chk-waltz">◇ Gramofonul</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Historical Hotspot Card -->
+  <aside id="info-card" aria-live="polite">
+    <div class="info-card-top">
+      <div>
+        <div class="info-card-kicker" id="card-kicker">Repere istorice · 1900</div>
+        <h2 class="info-card-title" id="card-title">Titlu</h2>
+      </div>
+      <button class="info-card-close" id="card-close" aria-label="Închide fereastra">✕</button>
+    </div>
+    <p class="info-card-body" id="card-body"></p>
+  </aside>
+
+  <!-- Interactive Journal Modal -->
+  <div id="journal-modal" role="dialog" aria-modal="true" aria-labelledby="journal-title">
+    <div class="journal-book">
+      <div class="journal-header">
+        <div>
+          <div class="journal-date" id="journal-date">Sinaia · 1900</div>
+          <h2 class="journal-title" id="journal-title">Jurnalul Regelui Carol I</h2>
+        </div>
+        <button class="journal-close" id="journal-close" aria-label="Închide jurnalul">✕</button>
+      </div>
+      <p class="journal-text" id="journal-text"></p>
+      <div class="journal-sig" id="journal-sig">— Carol I al României</div>
+      <div class="journal-footer">
+        <button class="journal-nav-btn" id="journal-prev">← Pagina anterioară</button>
+        <span class="journal-page-num" id="journal-page-num">Pagina 1 / 4</span>
+        <button class="journal-nav-btn" id="journal-next">Pagina următoare →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confidential Wax-Sealed Letter & 1900 Map Modal -->
+  <div id="doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-title">
+    <div class="doc-sheet">
+      <div class="journal-header">
+        <div>
+          <div class="wax-badge" id="doc-badge">♛ SIGILIU REGAL · CONFIDENȚIAL</div>
+          <h2 class="journal-title" id="doc-title">Depeșă Regală</h2>
+        </div>
+        <button class="journal-close" id="doc-close" aria-label="Închide documentul">✕</button>
+      </div>
+      <img class="doc-map-img" id="doc-map-img" src="./textures/tex_map_romania_1900.jpg" alt="Harta Regatului României la 1900" />
+      <p class="journal-text" id="doc-body" style="min-height: auto;"></p>
+      <div class="journal-sig" id="doc-sig"></div>
+    </div>
+  </div>
+
+  <!-- Minimal Bottom Museum Bar -->
+  <nav class="control-bar" aria-label="Controale principale">
+    <button class="btn btn-primary" id="btn-door">🔑 Deschide ușa secretă</button>
+    <button class="btn" id="btn-climb">🪜 Urcă pe scară</button>
+    <button class="btn" id="btn-mood">🌙 Seară regală</button>
+    <button class="btn active-toggle" id="btn-hotspots">✦ Puncte istorice</button>
+    <button class="btn" id="btn-reset">↺ Resetare cameră</button>
+    <button class="btn" id="btn-audio">🎵 Vals & Sunet: Oprit</button>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 0. BILINGUAL DICTIONARY (ROMÂNĂ / ENGLISH)
+    // =========================================================================
+    let currentLang = (localStorage.getItem('peles_lang') === 'en') ? 'en' : 'ro';
+
+    const I18N = {
+      ro: {
+        pageTitle: 'Castelul Peleș — Biblioteca Regală și Ușa Secretă (1900)',
+        loaderTitle: 'Castelul Peleș — Biblioteca Regală',
+        loaderInit: 'Se încarcă arhiva 3D (1900)…',
+        loaderProgress: (p) => `Se încarcă Biblioteca Regală… ${p}%`,
+        loaderError: 'Nu s-a putut încărca modelul peles_library.glb.',
+        headerTitle: 'Castelul Peleș — Biblioteca Regală (1900)',
+        secretsCounter: (n) => `✦ Secrete: ${n} / 8`,
+        walkHint: 'Plimbare: W A S D / Săgeți',
+        menuToggle: 'Arhivă & Explorare',
+        dhMechanisms: 'Mecanisme & Obiecte din 1900',
+        dhViews: 'Deplasare în Încăpere (sau tastele WASD)',
+        dhMood: 'Atmosferă & Iluminare',
+        dhMusic: 'Muzică de Salon (Gramofon 1900)',
+        dhSecrets: 'Secretele Bibliotecii (8)',
+        mTrigger: '📕 Trage cartea-declanșator (Raftul de Nord)',
+        mLetter: '✉️ Deschide scrisoarea cu sigiliu de ceară roșie',
+        mMap: '🗺️ Cercetează Harta Regatului României (1900)',
+        mJournal: '📖 Răsfoiește Jurnalul Regelui Carol I',
+        mClock: '🕰️ Pendula regală de podea (Bătaia orei)',
+        mLamp: '💡 Întrerupător lampă de birou (Uzina 1883)',
+        mGlobe: '🌍 Rotește globul geografic regal',
+        mGramophone: '🎺 Ascultă gramofonul de salon (Vals 1900)',
+        vOverview: '🏛️ Sala Bibliotecii',
+        vThreshold: '🕯️ Pragul Secret',
+        vStairs: '🪜 Urcă pe Scară',
+        vGallery: '🏛️ Galeria de Sus',
+        vDesk: '✒️ Biroul Regelui',
+        vClock: '🕰️ Pendula Regală',
+        vPortrait: '🖼️ Regele Carol I',
+        vQueen: '🖼️ Regina Elisabeta',
+        moodEvening: '🌙 Seară regală',
+        moodMorning: '☀️ Dimineață',
+        moodVigil: '🕯️ Veghe nocturnă',
+        moodVigilLong: '🕯️ Veghe nocturnă (Doar lampa & pasajul)',
+        waltzIvanoviciBtn: '🎵 Vals: „Valurile Dunării” (I. Ivanovici, 1880)',
+        waltzStraussBtn: '🎵 Vals: „Dunărea Albastră” (J. Strauss II)',
+        waltzMuteBtn: '🔇 Liniște (Oprește muzica și sunetul)',
+        waltzTitles: {
+          ivanovici: 'Valurile Dunării (1880)',
+          strauss: 'Dunărea Albastră (1867)',
+        },
+        btnDoorOpen: '🔑 Deschide ușa secretă',
+        btnDoorClose: '🚪 Închide ușa secretă',
+        btnClimb: '🪜 Urcă pe scară',
+        btnHotspotsOn: '✦ Puncte istorice',
+        btnHotspotsOff: '✧ Puncte istorice',
+        btnReset: '↺ Resetare cameră',
+        btnAudioOn: '🎵 Vals: Pornit',
+        btnAudioOff: '🔇 Vals & Sunet: Oprit',
+        journalSig: '— Carol I al României',
+        journalPrev: '← Pagina anterioară',
+        journalNext: 'Pagina următoare →',
+        journalPageNum: (i, n) => `Pagina ${i} / ${n}`,
+        secretsShort: {
+          door: 'Ușa secretă',
+          stairs: 'Scara ascunsă',
+          letter: 'Sigiliul regal',
+          map: 'Harta 1900',
+          journal: 'Jurnalul regal',
+          clock: 'Pendula 1900',
+          lamp: 'Lampa 1883',
+          waltz: 'Gramofonul',
+        },
+        secretsFull: {
+          door: 'Cartea-declanșator și Ușa Secretă',
+          stairs: 'Scara în spirală din pasajul ascuns',
+          letter: 'Depeșa confidențială cu sigiliu de ceară roșie',
+          map: 'Harta Regatului României la 1900',
+          journal: 'Jurnalul Regelui Carol I',
+          clock: 'Pendula regală Neo-Renaștere',
+          lamp: 'Lampa electrică de birou (1883)',
+          globe: 'Globul pământesc regal (1900)',
+          waltz: (t) => `Gramofonul de salon — ${t}`,
+        },
+        toasts: {
+          allSecrets: '👑 Ai descoperit toate cele 8 mistere ale Bibliotecii Regale din Peleș!',
+          secretFound: (c, lbl) => `✦ Secret descoperit (${c}/8): ${lbl}`,
+          lampOn: '💡 Lampa electrică de birou a fost aprinsă.',
+          lampOff: '🕯️ Lampa electrică de birou a fost stinsă.',
+          waltzPlaying: (t) => `🎵 Răsună valsul „${t}”`,
+          clockStrike: (hh, mm) => `🕰️ Pendula din nuc sculptat indică ora exactă (${hh}:${mm}) și bate sfertul regal.`,
+          carolPortrait: '🖼️ Regele Carol I al României (1839–1914), ctitorul Castelului Peleș.',
+          queenPortrait: '🖼️ Regina Elisabeta a României — poeta și scriitoarea Carmen Sylva (1843–1916).',
+        },
+        hints: {
+          lamp: '💡 Întrerupător lampă de birou (1883)',
+          journal: '📖 Răsfoiește Jurnalul Regelui Carol I',
+          letter: '✉️ Rupe sigiliul regal și citește depeșa secretă',
+          map: '🗺️ Cercetează Harta Regatului României (1900)',
+          clock: '🕰️ Pendula regală Neo-Renaștere (Ascultă bătaia orei)',
+          globe: '🌍 Rotește globul pământesc (1900)',
+          gramophone: '🎺 Gramofon (1900) — Pornește / schimbă valsul',
+          portrait: '🖼️ Portretul Regelui Carol I al României',
+          queen: '🖼️ Portretul Reginei Elisabeta (Carmen Sylva)',
+          triggerBook: '📕 Trage cartea-declanșator a ușii secrete',
+          door: '🔑 Deschide / închide pasajul secret',
+        },
+        letterDoc: {
+          badge: '♛ SIGILIU REGAL DE CEARĂ · SINAIA, 14 NOIEMBRIE 1900',
+          title: 'Depeșă Confidențială către Majestatea Sa',
+          body: '„Sire, arhitectul Karel Liman confirmă că planurile extinderii etajului privat și mecanismul de zăvorâre al bibliotecii de nord sunt păstrate exclusiv în seiful Cancelariei. Nimeni din suita oficială nu cunoaște corespondența dintre volumul vișiniu de pe al treilea raft și scara în spirală. La ora 21:00, după recepția din Salonul de Muzică, curierul diplomatic va depune tratatul direct pe biroul Majestății Voastre.”',
+          sig: '— Șeful Cancelariei Regale · Castelul Peleș',
+        },
+        mapDoc: {
+          badge: '🗺️ ARHIVA CARTOGRAFICĂ REGALĂ · 1900',
+          title: 'Harta Regatului României la 1900',
+          body: '„Harta politică și administrativă de lucru a Regelui Carol I, înfățișând hotarele Regatului României la 1900 (Muntenia, Moldova și Dobrogea readusă la patrie după 1878), rețeaua căilor ferate regale, podul de la Cernavodă al lui Anghel Saligny, portul Constanța și reședința de vară de la Sinaia, la poalele Carpaților.”',
+          sig: '— Institutul Geografic al Armatei · București, 1900',
+        },
+        journalPages: [
+          {
+            date: 'Sinaia · 15 august 1883',
+            title: 'Lumina electrică la Peleș',
+            text: '„Astăzi uzina de pe pârâul Peleș a pus în mișcare dinamo-urile noastre. În bibliotecă și în holul de onoare s-au aprins primele lămpi electrice cu incandescență — o premieră între castelele Europei. Lemnul de nuc sculptat și coloanele torsadate capătă o căldură cu totul aparte.”'
+          },
+          {
+            date: 'Sinaia · 12 octombrie 1894',
+            title: 'Biblioteca și cele 30.000 de volume',
+            text: '„Am așezat pe galeria superioară noile ediții princeps sosite de la Leipzig și Paris. Fiecare volum legat în piele cu foiță de aur păstrează o fărâmă din istoria lumii; aici, între aceste rafturi, găsesc liniștea necesară pentru hotărârile țării.”'
+          },
+          {
+            date: 'Sinaia · 4 noiembrie 1898',
+            title: 'Ușa secretă din raftul de nord',
+            text: '„Meșterii au desăvârșit balamalele ascunse ale corpului central din biblioteca de nord. Este suficient să înclini ușor volumul vișiniu de pe raftul mijlociu pentru ca întreaga bibliotecă să se deschidă fără zgomot către scara privată ce urcă spre apartamente.”'
+          },
+          {
+            date: 'Sinaia · 18 mai 1900',
+            title: 'Ecouri de vals din Salonul de Muzică',
+            text: '„Din salonul alăturat răzbate discret valsul lui Ivanovici, «Valurile Dunării», cântat la pian. Soarele apune peste Bucegi, iar umbrele adânci se aștern tăcute peste covorul oriental și biroul de lucru.”'
+          }
+        ],
+        hotspots: {
+          1: {
+            title: 'Ușa secretă a lui Carol I',
+            kicker: 'Pasaj discret · Peretele de Nord',
+            body: 'Ascunsă între coloanele torsadate din nuc masiv, ușa-bibliotecă îi permitea regelui Carol I să se retragă discret către apartamentele private fără a traversa saloanele oficiale.'
+          },
+          2: {
+            title: 'Biblioteca Regală & Galeria Sculptată',
+            kicker: 'Neo-Renaștere Germană · 30.000 de volume',
+            body: 'Coloanele torsadate în spirală și tăbliile sculptate în basorelief cu frunze de acant încadrează peste 30.000 de volume rare, ediții princeps și manuscrise legate în piele cu foiță de aur.'
+          },
+          3: {
+            title: 'Primul castel electrificat din Europa',
+            kicker: 'Uzina electrică proprie · 1883',
+            body: 'Castelul Peleș avea încă din 1883 propria uzină electrică pe pârâul Peleș. Poți aprinde sau stinge direct lampa de pe birou ori comuta în modul „Veghe nocturnă”.'
+          },
+          4: {
+            title: 'Biroul de lucru al regelui',
+            kicker: 'Cabinet regal · Manuscrise și hărți',
+            body: 'Pe tăblia din piele verde cu bordură aurită se află Jurnalul lui Carol I (click pentru a-l citi), depeșa cu sigiliu roșu, Harta României la 1900 și globul geografic.'
+          },
+          5: {
+            title: 'Scara secretă în spirală',
+            kicker: 'Legătură privată · Apartamentele regale',
+            body: 'În spatele raftului mobil urcă o scară în spirală din lemn de nuc, luminată discret de o aplică de perete, care leagă biblioteca de etajul privat al regelui.'
+          }
+        }
+      },
+      en: {
+        pageTitle: 'Peleș Castle — The Royal Library & Secret Door (1900)',
+        loaderTitle: 'Peleș Castle — The Royal Library',
+        loaderInit: 'Loading 3D archive (1900)…',
+        loaderProgress: (p) => `Loading The Royal Library… ${p}%`,
+        loaderError: 'Could not load peles_library.glb model.',
+        headerTitle: 'Peleș Castle — The Royal Library (1900)',
+        secretsCounter: (n) => `✦ Secrets: ${n} / 8`,
+        walkHint: 'Walk: W A S D / Arrows',
+        menuToggle: 'Archive & Explore',
+        dhMechanisms: '1900 Mechanisms & Artifacts',
+        dhViews: 'Room Views (or WASD keys)',
+        dhMood: 'Atmosphere & Lighting',
+        dhMusic: 'Salon Music (1900 Gramophone)',
+        dhSecrets: 'Library Secrets (8)',
+        mTrigger: '📕 Pull the trigger book (North Shelf)',
+        mLetter: '✉️ Break red wax seal on confidential letter',
+        mMap: '🗺️ Inspect Map of the Kingdom of Romania (1900)',
+        mJournal: '📖 Read King Carol I’s Private Journal',
+        mClock: '🕰️ Royal Grandfather Clock (Strike chime)',
+        mLamp: '💡 Desk Lamp Switch (1883 Power Plant)',
+        mGlobe: '🌍 Spin the Royal Terrestrial Globe',
+        mGramophone: '🎺 Play Salon Gramophone (1900 Waltz)',
+        vOverview: '🏛️ Library Hall',
+        vThreshold: '🕯️ Secret Threshold',
+        vStairs: '🪜 Climb Stairs',
+        vGallery: '🏛️ Upper Gallery',
+        vDesk: '✒️ King’s Desk',
+        vClock: '🕰️ Royal Clock',
+        vPortrait: '🖼️ King Carol I',
+        vQueen: '🖼️ Queen Elisabeth',
+        moodEvening: '🌙 Royal Evening',
+        moodMorning: '☀️ Morning',
+        moodVigil: '🕯️ Night Vigil',
+        moodVigilLong: '🕯️ Night Vigil (Desk lamp & passage only)',
+        waltzIvanoviciBtn: '🎵 Waltz: “Waves of the Danube” (I. Ivanovici, 1880)',
+        waltzStraussBtn: '🎵 Waltz: “The Blue Danube” (J. Strauss II)',
+        waltzMuteBtn: '🔇 Silence (Mute music & sound)',
+        waltzTitles: {
+          ivanovici: 'Waves of the Danube (1880)',
+          strauss: 'The Blue Danube (1867)',
+        },
+        btnDoorOpen: '🔑 Open Secret Door',
+        btnDoorClose: '🚪 Close Secret Door',
+        btnClimb: '🪜 Climb Stairs',
+        btnHotspotsOn: '✦ Historical Hotspots',
+        btnHotspotsOff: '✧ Historical Hotspots',
+        btnReset: '↺ Reset Camera',
+        btnAudioOn: '🎵 Waltz: On',
+        btnAudioOff: '🔇 Waltz & Sound: Off',
+        journalSig: '— Carol I of Romania',
+        journalPrev: '← Previous Page',
+        journalNext: 'Next Page →',
+        journalPageNum: (i, n) => `Page ${i} / ${n}`,
+        secretsShort: {
+          door: 'Secret Door',
+          stairs: 'Hidden Stairs',
+          letter: 'Royal Seal',
+          map: '1900 Map',
+          journal: 'Royal Journal',
+          clock: '1900 Clock',
+          lamp: '1883 Lamp',
+          waltz: 'Gramophone',
+        },
+        secretsFull: {
+          door: 'Trigger Book & Secret Bookcase Door',
+          stairs: 'Hidden Spiral Staircase',
+          letter: 'Confidential Red Wax-Sealed Dispatch',
+          map: '1900 Map of the Kingdom of Romania',
+          journal: 'King Carol I’s Private Journal',
+          clock: 'Neo-Renaissance Grandfather Clock',
+          lamp: '1883 Electric Desk Lamp',
+          globe: '1900 Royal Terrestrial Globe',
+          waltz: (t) => `Salon Gramophone — ${t}`,
+        },
+        toasts: {
+          allSecrets: '👑 You have discovered all 8 mysteries of the Peleș Royal Library!',
+          secretFound: (c, lbl) => `✦ Secret discovered (${c}/8): ${lbl}`,
+          lampOn: '💡 The 1883 electric desk lamp is now on.',
+          lampOff: '🕯️ The electric desk lamp has been turned off.',
+          waltzPlaying: (t) => `🎵 Playing waltz “${t}”`,
+          clockStrike: (hh, mm) => `🕰️ The carved walnut grandfather clock shows ${hh}:${mm} and chimes the royal quarter.`,
+          carolPortrait: '🖼️ King Carol I of Romania (1839–1914), founder of Peleș Castle.',
+          queenPortrait: '🖼️ Queen Elisabeth of Romania — poet and writer Carmen Sylva (1843–1916).',
+        },
+        hints: {
+          lamp: '💡 Desk lamp switch (1883)',
+          journal: '📖 Read King Carol I’s Journal',
+          letter: '✉️ Break royal wax seal & read dispatch',
+          map: '🗺️ Inspect 1900 Map of the Kingdom of Romania',
+          clock: '🕰️ Neo-Renaissance Grandfather Clock (Play chime)',
+          globe: '🌍 Spin the terrestrial globe (1900)',
+          gramophone: '🎺 Gramophone (1900) — Play / switch waltz',
+          portrait: '🖼️ Portrait of King Carol I of Romania',
+          queen: '🖼️ Portrait of Queen Elisabeth (Carmen Sylva)',
+          triggerBook: '📕 Pull the secret door trigger book',
+          door: '🔑 Open / close the secret passage',
+        },
+        letterDoc: {
+          badge: '♛ ROYAL WAX SEAL · SINAIA, NOVEMBER 14, 1900',
+          title: 'Confidential Dispatch to His Majesty',
+          body: '“Sire, architect Karel Liman confirms that the blueprints for the private upper apartments and the hidden latch mechanism of the north bookcase are locked exclusively inside the Chancellery vault. None of the official court entourage knows of the linkage between the crimson volume on the third shelf and the spiral staircase. At 9:00 PM, following the reception in the Music Salon, the diplomatic courier shall place the treaty directly upon Your Majesty’s desk.”',
+          sig: '— Head of the Royal Chancellery · Peleș Castle',
+        },
+        mapDoc: {
+          badge: '🗺️ ROYAL CARTOGRAPHIC ARCHIVE · 1900',
+          title: 'Map of the Kingdom of Romania (1900)',
+          body: '“King Carol I’s working political and administrative map depicting the borders of the Kingdom of Romania in 1900 (Wallachia, Moldavia, and Dobruja reunited after 1878), the royal railway network, Anghel Saligny’s Cernavodă Bridge across the Danube, the port of Constanța, and the royal summer residence at Sinaia beneath the Carpathians.”',
+          sig: '— Army Geographic Institute · Bucharest, 1900',
+        },
+        journalPages: [
+          {
+            date: 'Sinaia · August 15, 1883',
+            title: 'Electric Light at Peleș',
+            text: '“Today our hydro-electric plant on the Peleș stream set the dynamos turning. In the Royal Library and the Hall of Honor, the first incandescent electric lamps glowed to life — a premiere among the castles of Europe. The carved walnut woodwork and twisted Solomonic columns take on an extraordinary warmth.”'
+          },
+          {
+            date: 'Sinaia · October 12, 1894',
+            title: 'The Library & Its 30,000 Volumes',
+            text: '“We have placed upon the upper gallery the new first editions arrived from Leipzig and Paris. Every leather-bound, gold-tooled volume preserves a fragment of world history; here, surrounded by these shelves, I find the quiet reflection needed for decisions of state.”'
+          },
+          {
+            date: 'Sinaia · November 4, 1898',
+            title: 'The Secret Door in the North Bookcase',
+            text: '“The master craftsmen have perfected the concealed hinges of the central bay on the north wall. One need only tilt the crimson volume on the middle shelf for the entire bookcase to swing silently open toward the private spiral stair ascending to our apartments.”'
+          },
+          {
+            date: 'Sinaia · May 18, 1900',
+            title: 'Echoes of a Waltz from the Music Salon',
+            text: '“From the adjoining salon drifts Ivanovici’s waltz, ‘Waves of the Danube,’ played softly at the piano. Evening settles over the Bucegi peaks while deep shadows gather across the Oriental carpet and my writing desk.”'
+          }
+        ],
+        hotspots: {
+          1: {
+            title: 'King Carol I’s Secret Door',
+            kicker: 'Hidden Passage · North Wall',
+            body: 'Concealed between solid walnut Solomonic columns, this false bookcase allowed King Carol I to withdraw discreetly to the private royal apartments without crossing the official state salons.'
+          },
+          2: {
+            title: 'The Royal Library & Carved Gallery',
+            kicker: 'German Neo-Renaissance · 30,000 Volumes',
+            body: 'Spiral-twisted columns and acanthus bas-relief panels frame over 30,000 rare books, first editions, and gold-embossed leather manuscripts across two stories.'
+          },
+          3: {
+            title: 'First Electrified Castle in Europe',
+            kicker: 'Private Power Plant · 1883',
+            body: 'As early as 1883, Peleș Castle operated its own power station on the Peleș stream. Click the desk lamp directly to switch it on or off, or try the “Night Vigil” lighting mode.'
+          },
+          4: {
+            title: 'The King’s Writing Desk',
+            kicker: 'Royal Study · Manuscripts & Maps',
+            body: 'Resting upon the gold-bordered green leather blotter are Carol I’s Journal (click to read), a red wax-sealed dispatch, the 1900 Map of Romania, and the terrestrial globe.'
+          },
+          5: {
+            title: 'The Secret Spiral Staircase',
+            kicker: 'Private Link · Upper Royal Apartments',
+            body: 'Immediately behind the pivoting bookcase rises a solid walnut spiral staircase lit by a warm wall sconce, linking the library directly to the king’s private floor.'
+          }
+        }
+      }
+    };
+
+    const t = () => I18N[currentLang];
+
+    // =========================================================================
+    // 1. 1900 SALON PIANO WALTZ SYNTHESIZER & PROCEDURAL FOLEY (WEB AUDIO API)
+    // =========================================================================
+    const NOTE_FREQ = {
+      'E2': 82.41, 'F2': 87.31, 'G2': 98.00, 'G#2': 103.83, 'A2': 110.00, 'B2': 123.47,
+      'C3': 130.81, 'C#3': 138.59, 'D3': 146.83, 'E3': 164.81, 'F3': 174.61, 'F#3': 185.00, 'G3': 196.00, 'G#3': 207.65, 'A3': 220.00, 'B3': 246.94,
+      'C4': 261.63, 'C#4': 277.18, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23, 'F#4': 369.99, 'G4': 392.00, 'G#4': 415.30, 'A4': 440.00, 'B4': 493.88,
+      'C5': 523.25, 'C#5': 554.37, 'D5': 587.33, 'E5': 659.25, 'F5': 698.46, 'F#5': 739.99, 'G5': 783.99, 'G#5': 830.61, 'A5': 880.00
+    };
+
+    // Authentic 3/4 Waltz scores (each bar = 3 beats; melody = [[note, beatOffset, durBeats], ...])
+    const WALTZ_SCORES = {
+      ivanovici: {
+        title: 'Valurile Dunării (1880)',
+        bpm: 136,
+        bars: [
+          // Theme A — Iosif Ivanovici "Valurile Dunării" (1880) in A minor
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['A4', 0, 2.8]] },
+          { bass: 'E2', chord: ['A3', 'C4', 'E4'], mel: [['E5', 0, 2.8]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['C5', 0, 2.8]] },
+          { bass: 'E2', chord: ['A3', 'C4', 'E4'], mel: [['B4', 0, 0.95], ['A4', 1, 0.95], ['G#4', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['A4', 0, 1.9], ['B4', 2, 0.95]] },
+          { bass: 'E2', chord: ['A3', 'C4', 'E4'], mel: [['C5', 0, 1.9], ['A4', 2, 0.95]] },
+          { bass: 'E2', chord: ['G#3', 'B3', 'E4'], mel: [['E5', 0, 2.8]] },
+          { bass: 'B2', chord: ['G#3', 'B3', 'D4'], mel: [['B4', 0, 2.6]] },
+
+          { bass: 'E2', chord: ['G#3', 'B3', 'D4'], mel: [['G#4', 0, 1.9], ['B4', 2, 0.95]] },
+          { bass: 'B2', chord: ['G#3', 'B3', 'E4'], mel: [['E5', 0, 1.9], ['D5', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['C5', 0, 1.9], ['B4', 2, 0.95]] },
+          { bass: 'E2', chord: ['A3', 'C4', 'E4'], mel: [['A4', 0, 2.7]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F4'], mel: [['F5', 0, 1.9], ['E5', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'D4', 'F4'], mel: [['D5', 0, 1.9], ['C5', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['E5', 0, 1.9], ['C5', 2, 0.95]] },
+          { bass: 'E2', chord: ['G#3', 'B3', 'E4'], mel: [['B4', 0, 2.7]] },
+
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['A4', 0, 1.9], ['C5', 2, 0.95]] },
+          { bass: 'E2', chord: ['A3', 'C4', 'E4'], mel: [['E5', 0, 1.9], ['A5', 2, 0.95]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F4'], mel: [['F5', 0, 1.9], ['D5', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['E5', 0, 1.9], ['C5', 2, 0.95]] },
+          { bass: 'E2', chord: ['G#3', 'B3', 'D4'], mel: [['B4', 0, 0.95], ['C5', 1, 0.95], ['D5', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['C5', 0, 1.9], ['A4', 2, 0.95]] },
+          { bass: 'E2', chord: ['G#3', 'B3', 'D4'], mel: [['B4', 0, 1.9], ['G#4', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C4', 'E4'], mel: [['A4', 0, 2.85]] },
+        ]
+      },
+      strauss: {
+        title: 'Dunărea Albastră (1867)',
+        bpm: 142,
+        bars: [
+          { bass: 'D3', chord: ['A3', 'D4', 'F#4'], mel: [['D4', 0, 0.95], ['F#4', 1, 0.95], ['A4', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'D4', 'F#4'], mel: [['A4', 0, 2.7]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F#4'], mel: [['F#5', 1, 0.85], ['F#5', 2, 0.85]] },
+          { bass: 'A2', chord: ['A3', 'D4', 'F#4'], mel: [['D5', 0, 2.7]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F#4'], mel: [['D4', 0, 0.95], ['F#4', 1, 0.95], ['A4', 2, 0.95]] },
+          { bass: 'A2', chord: ['A3', 'C#4', 'G4'], mel: [['A4', 0, 2.7]] },
+          { bass: 'A2', chord: ['A3', 'C#4', 'G4'], mel: [['G5', 1, 0.85], ['G5', 2, 0.85]] },
+          { bass: 'E3', chord: ['A3', 'C#4', 'G4'], mel: [['E5', 0, 2.7]] },
+
+          { bass: 'A2', chord: ['A3', 'C#4', 'G4'], mel: [['C#4', 0, 0.95], ['E4', 1, 0.95], ['B4', 2, 0.95]] },
+          { bass: 'E3', chord: ['A3', 'C#4', 'G4'], mel: [['B4', 0, 2.7]] },
+          { bass: 'A2', chord: ['A3', 'C#4', 'G4'], mel: [['G5', 1, 0.85], ['G5', 2, 0.85]] },
+          { bass: 'E3', chord: ['A3', 'C#4', 'G4'], mel: [['E5', 0, 2.7]] },
+          { bass: 'A2', chord: ['A3', 'C#4', 'E4'], mel: [['C#4', 0, 0.95], ['E4', 1, 0.95], ['A4', 2, 0.95]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F#4'], mel: [['A4', 0, 2.7]] },
+          { bass: 'G2', chord: ['B3', 'D4', 'G4'], mel: [['B4', 0, 0.95], ['D5', 1, 0.95], ['G5', 2, 0.95]] },
+          { bass: 'D3', chord: ['A3', 'D4', 'F#4'], mel: [['F#5', 0, 1.9], ['D5', 2, 0.95]] },
+        ]
+      }
+    };
+
+    class RoyalAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = false;
+        this.waltzKey = 'ivanovici';
+        this.waltzPlaying = false;
+        this.barIdx = 0;
+        this.waltzTimer = null;
+        this.reverbNode = null;
+        this.musicBus = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.setupSalonAcoustics();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setupSalonAcoustics() {
+        // Warm wood-paneled royal salon impulse response (1.8s natural decay)
+        const len = Math.floor(this.ctx.sampleRate * 1.8);
+        const ir = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            const t = i / len;
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.8) * 0.45;
+          }
+        }
+        this.reverbNode = this.ctx.createConvolver();
+        this.reverbNode.buffer = ir;
+
+        // Warm 1900 salon upright piano / gramophone lowpass filter
+        const toneFilter = this.ctx.createBiquadFilter();
+        toneFilter.type = 'lowpass';
+        toneFilter.frequency.value = 2300;
+
+        const dryGain = this.ctx.createGain();
+        dryGain.gain.value = 0.62;
+        const wetGain = this.ctx.createGain();
+        wetGain.gain.value = 0.38;
+
+        this.musicBus = this.ctx.createGain();
+        this.musicBus.gain.value = 0.55;
+
+        this.musicBus.connect(toneFilter);
+        toneFilter.connect(dryGain);
+        dryGain.connect(this.ctx.destination);
+
+        toneFilter.connect(this.reverbNode);
+        this.reverbNode.connect(wetGain);
+        wetGain.connect(this.ctx.destination);
+      }
+
+      playPianoTone(noteName, startTime, durationSec, velocity = 0.12) {
+        if (!this.ctx || !this.musicBus) return;
+        const freq = NOTE_FREQ[noteName];
+        if (!freq) return;
+
+        // Multi-harmonic warm felt-hammer Bechstein salon piano synthesis
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const noteFilter = this.ctx.createBiquadFilter();
+        const env = this.ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, startTime);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2.0, startTime);
+        osc2.detune.setValueAtTime(3.5, startTime); // warm vintage piano chorus
+
+        const g2 = this.ctx.createGain();
+        g2.gain.value = 0.24;
+
+        noteFilter.type = 'lowpass';
+        noteFilter.frequency.setValueAtTime(Math.min(3200, freq * 5.2), startTime);
+        noteFilter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.6), startTime + durationSec);
+
+        env.gain.setValueAtTime(0.0001, startTime);
+        env.gain.linearRampToValueAtTime(velocity, startTime + 0.016);
+        env.gain.exponentialRampToValueAtTime(velocity * 0.42, startTime + 0.22);
+        env.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec + 0.18);
+
+        osc1.connect(noteFilter);
+        osc2.connect(g2);
+        g2.connect(noteFilter);
+        noteFilter.connect(env);
+        env.connect(this.musicBus);
+
+        osc1.start(startTime);
+        osc2.start(startTime);
+        osc1.stop(startTime + durationSec + 0.22);
+        osc2.stop(startTime + durationSec + 0.22);
+      }
+
+      startWaltz(trackKey = null) {
+        this.init();
+        this.enabled = true;
+        if (trackKey) this.waltzKey = trackKey;
+        this.stopWaltzOnly();
+        this.waltzPlaying = true;
+        this.barIdx = 0;
+        this.startAmbience();
+
+        const scheduleNextBar = () => {
+          if (!this.enabled || !this.waltzPlaying || !this.ctx) return;
+          const score = WALTZ_SCORES[this.waltzKey];
+          const beatSec = 60.0 / score.bpm;
+          const bar = score.bars[this.barIdx % score.bars.length];
+          const t0 = this.ctx.currentTime + 0.05;
+
+          // Beat 1: warm bass note
+          this.playPianoTone(bar.bass, t0, beatSec * 2.4, 0.085);
+          // Beats 2 & 3: classic Viennese/Romanian 3/4 waltz accompaniment chords ("oom-pah-pah")
+          bar.chord.forEach((cn) => {
+            this.playPianoTone(cn, t0 + beatSec * 1.02, beatSec * 0.72, 0.036);
+            this.playPianoTone(cn, t0 + beatSec * 2.02, beatSec * 0.68, 0.032);
+          });
+          // Singing right-hand melody
+          bar.mel.forEach(([mn, bOff, bDur]) => {
+            this.playPianoTone(mn, t0 + bOff * beatSec, bDur * beatSec, 0.105);
+          });
+
+          this.barIdx++;
+          this.waltzTimer = setTimeout(scheduleNextBar, beatSec * 3 * 1000);
+        };
+
+        scheduleNextBar();
+      }
+
+      stopWaltzOnly() {
+        this.waltzPlaying = false;
+        if (this.waltzTimer) {
+          clearTimeout(this.waltzTimer);
+          this.waltzTimer = null;
+        }
+      }
+
+      toggleMaster() {
+        if (!this.enabled) {
+          this.startWaltz(this.waltzKey);
+        } else {
+          this.enabled = false;
+          this.stopWaltzOnly();
+          this.stopAmbience();
+        }
+        return this.enabled;
+      }
+
+      startAmbience() {
+        if (!this.ctx || !this.enabled || this.ambientSource) return;
+        const bufferSize = this.ctx.sampleRate * 3;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = (lastOut + 0.02 * white) / 1.02;
+          lastOut = data[i];
+          data[i] *= 0.20;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 165;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.022;
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+        this.ambientSource = noise;
+      }
+
+      stopAmbience() {
+        if (this.ambientSource) {
+          try { this.ambientSource.stop(); } catch (_) {}
+          this.ambientSource = null;
+        }
+      }
+
+      playLampSwitch() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        [0, 0.042].forEach((delay, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(idx === 0 ? 1350 : 980, now + delay);
+          osc.frequency.exponentialRampToValueAtTime(220, now + delay + 0.028);
+          gain.gain.setValueAtTime(0.001, now + delay);
+          gain.gain.linearRampToValueAtTime(0.08, now + delay + 0.003);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.032);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + 0.04);
+        });
+      }
+
+      playGlobeSpin() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(145, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.65);
+        filter.type = 'lowpass';
+        filter.frequency.value = 260;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.72);
+      }
+
+      playPageTurn() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const dur = 0.22;
+        const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.sin((i / ch.length) * Math.PI) * 0.4;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.linearRampToValueAtTime(2400, now + dur);
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.085;
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playSecretDoorSound(isOpening) {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        const clickOsc = this.ctx.createOscillator();
+        const clickGain = this.ctx.createGain();
+        clickOsc.type = 'square';
+        clickOsc.frequency.setValueAtTime(isOpening ? 920 : 680, now);
+        clickOsc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
+        clickGain.gain.setValueAtTime(0.001, now);
+        clickGain.gain.linearRampToValueAtTime(0.09, now + 0.004);
+        clickGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.07);
+        clickOsc.connect(clickGain);
+        clickGain.connect(this.ctx.destination);
+        clickOsc.start(now);
+        clickOsc.stop(now + 0.08);
+
+        const dur = 1.45;
+        const creakOsc = this.ctx.createOscillator();
+        const creakLfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const creakFilter = this.ctx.createBiquadFilter();
+        const creakGain = this.ctx.createGain();
+
+        creakOsc.type = 'sawtooth';
+        creakOsc.frequency.setValueAtTime(isOpening ? 92 : 128, now + 0.08);
+        creakOsc.frequency.linearRampToValueAtTime(isOpening ? 148 : 88, now + 0.65);
+        creakOsc.frequency.exponentialRampToValueAtTime(isOpening ? 112 : 66, now + dur);
+
+        creakLfo.type = 'sine';
+        creakLfo.frequency.setValueAtTime(14, now + 0.08);
+        creakLfo.frequency.linearRampToValueAtTime(7.5, now + dur);
+        lfoGain.gain.value = 16;
+        creakLfo.connect(lfoGain);
+        lfoGain.connect(creakOsc.frequency);
+
+        creakFilter.type = 'bandpass';
+        creakFilter.frequency.setValueAtTime(420, now + 0.08);
+        creakFilter.frequency.linearRampToValueAtTime(290, now + dur);
+        creakFilter.Q.value = 4.2;
+
+        creakGain.gain.setValueAtTime(0.0001, now + 0.08);
+        creakGain.gain.linearRampToValueAtTime(0.06, now + 0.25);
+        creakGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        creakOsc.connect(creakFilter);
+        creakFilter.connect(creakGain);
+        creakGain.connect(this.ctx.destination);
+        creakOsc.start(now + 0.08);
+        creakLfo.start(now + 0.08);
+        creakOsc.stop(now + dur + 0.05);
+        creakLfo.stop(now + dur + 0.05);
+      }
+
+      playHotspotChime() {
+        if (!this.enabled) return;
+        this.init();
+        this.playPianoTone('A4', this.ctx.currentTime, 0.55, 0.06);
+        this.playPianoTone('E5', this.ctx.currentTime + 0.06, 0.65, 0.05);
+      }
+
+      playClockTick(isTick, volumeScale = 1.0) {
+        if (!this.enabled || !this.ctx || volumeScale <= 0.02) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isTick ? 1150 : 880, now);
+        osc.frequency.exponentialRampToValueAtTime(isTick ? 320 : 240, now + 0.022);
+        filter.type = 'bandpass';
+        filter.frequency.value = isTick ? 1300 : 960;
+        filter.Q.value = 3.0;
+        const peak = 0.026 * volumeScale;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+      }
+
+      playClockBellChime() {
+        if (!this.enabled) this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Deep warm Neo-Renaissance bronze grandfather-clock Westminster chime + strike
+        const notes = ['E4', 'G#4', 'F#4', 'B3', 'E3'];
+        const times = [0.0, 0.42, 0.84, 1.26, 2.05];
+        notes.forEach((n, idx) => {
+          this.playPianoTone(n, now + times[idx], idx === 4 ? 2.2 : 0.85, idx === 4 ? 0.14 : 0.09);
+        });
+      }
+
+      playWaxSealOpen() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        // Crisp brittle wax crack + parchment unfold
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+        setTimeout(() => this.playPageTurn(), 65);
+      }
+    }
+
+    const audio = new RoyalAudioEngine();
+
+    // =========================================================================
+    // 2. MUSEUM DISCOVERY TRACKER (6 SECRETS)
+    // =========================================================================
+    const discoveredSecrets = new Set();
+    const secretsCounterEl = document.getElementById('secrets-counter');
+    const toastEl = document.getElementById('toast');
+    let toastTimeout = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 3400);
+    }
+
+    const SECRET_CHECKS = {
+      door:    { id: 'chk-door',    label: 'Ușa secretă' },
+      stairs:  { id: 'chk-stairs',  label: 'Scara ascunsă' },
+      letter:  { id: 'chk-letter',  label: 'Sigiliul regal' },
+      map:     { id: 'chk-map',     label: 'Harta 1900' },
+      journal: { id: 'chk-journal', label: 'Jurnalul regal' },
+      clock:   { id: 'chk-clock',   label: 'Pendula 1900' },
+      lamp:    { id: 'chk-lamp',    label: 'Lampa 1883' },
+      waltz:   { id: 'chk-waltz',   label: 'Gramofonul' },
+    };
+
+    function markSecret(key) {
+      if (discoveredSecrets.has(key)) return;
+      discoveredSecrets.add(key);
+      const count = discoveredSecrets.size;
+      secretsCounterEl.textContent = t().secretsCounter(count);
+      const meta = SECRET_CHECKS[key];
+      if (meta) {
+        const el = document.getElementById(meta.id);
+        if (el) {
+          el.classList.add('done');
+          el.textContent = `✦ ${t().secretsShort[key]}`;
+        }
+      }
+      const rawFull = t().secretsFull[key];
+      const fullLabel = typeof rawFull === 'function' ? rawFull(t().waltzTitles[audio.waltzKey]) : rawFull;
+      if (count === 8) {
+        showToast(t().toasts.allSecrets);
+      } else {
+        showToast(t().toasts.secretFound(count, fullLabel));
+      }
+    }
+
+    // =========================================================================
+    // 3. PHOTOGRAPHIC THREE.JS SCENE, DARK-WALNUT PMREM & FILM GRADING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x080504);
+    scene.fog = new THREE.FogExp2(0x0c0805, 0.034);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.06, 45);
+    const CAM_VIEWS = {
+      overview:  { pos: new THREE.Vector3(-1.42, 1.66, 2.55), target: new THREE.Vector3(0.22, 1.48, -1.95) },
+      threshold: { pos: new THREE.Vector3(0.48, 1.56, -1.55), target: new THREE.Vector3(0.06, 1.48, -5.55) },
+      stairs:    { pos: new THREE.Vector3(-0.28, 2.22, -4.82), target: new THREE.Vector3(0.28, 2.75, -5.85) },
+      gallery:   { pos: new THREE.Vector3(-2.12, 4.10, 2.12), target: new THREE.Vector3(0.75, 1.65, -0.85) },
+      desk:      { pos: new THREE.Vector3(-0.08, 1.42, 1.28), target: new THREE.Vector3(0.98, 0.84, 0.34) },
+      portrait:  { pos: new THREE.Vector3(1.45, 1.92, -2.45), target: new THREE.Vector3(3.30, 1.98, -2.73) },
+      queen:     { pos: new THREE.Vector3(1.45, 1.92,  2.45), target: new THREE.Vector3(3.30, 1.98,  2.73) },
+      clock:     { pos: new THREE.Vector3(-1.35, 1.58, 0.05), target: new THREE.Vector3(-3.20, 1.45, 0.0) },
+    };
+
+    camera.position.copy(CAM_VIEWS.overview.pos);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    // Custom Dark-Walnut & Warm-Candlelight Interior Environment (replaces milky-grey RoomEnvironment!)
+    function buildPelesInteriorEnvironment() {
+      const envScene = new THREE.Scene();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 10, 14),
+        new THREE.MeshBasicMaterial({ color: 0x160d08, side: THREE.BackSide })
+      );
+      envScene.add(box);
+
+      // Warm chandelier overhead glow card
+      const warmTop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.9, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffb866 })
+      );
+      warmTop.position.set(0, 3.6, 0);
+      envScene.add(warmTop);
+
+      // East stained-glass window soft amber card
+      const eastWin = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 4.2),
+        new THREE.MeshBasicMaterial({ color: 0xd9b37c, side: THREE.DoubleSide })
+      );
+      eastWin.position.set(6.8, 1.2, 0);
+      eastWin.rotation.y = -Math.PI / 2;
+      envScene.add(eastWin);
+
+      // Subtle warm wall sconce cards
+      [[-4, 1.5, -5], [4, 1.5, -5], [-5, 1.5, 2]].forEach(([x, y, z]) => {
+        const s = new THREE.Mesh(
+          new THREE.SphereGeometry(0.35, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xe89b48 })
+        );
+        s.position.set(x, y, z);
+        envScene.add(s);
+      });
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const tex = pmrem.fromScene(envScene, 0.05).texture;
+      pmrem.dispose();
+      return tex;
+    }
+
+    scene.environment = buildPelesInteriorEnvironment();
+    scene.environmentIntensity = 0.55;
+
+    // Post-Processing: RenderPass -> Subtle Optical Bloom -> OutputPass -> Photographic Film & Contrast Grade
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.24,
+      0.48,
+      0.90
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const PhotoGradeShader = {
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        varying vec2 vUv;
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+        }
+        void main() {
+          vec4 texel = texture2D(tDiffuse, vUv);
+          vec3 col = texel.rgb;
+          // Gentle photographic S-curve contrast (deepens dark walnut shadows naturally)
+          col = mix(col, smoothstep(0.012, 0.985, col), 0.24);
+          // Subtle 1900 warm archival sepia-gold balance
+          col *= vec3(1.015, 0.995, 0.965);
+          // Imperceptible optical film micro-grain (breaks up smooth CG banding)
+          float grain = (hash(vUv * 1024.0 + fract(uTime)) - 0.5) * 0.018;
+          col = clamp(col + grain, 0.0, 1.0);
+          gl_FragColor = vec4(col, texel.a);
+        }
+      `
+    };
+    const photoGradePass = new ShaderPass(PhotoGradeShader);
+    composer.addPass(photoGradePass);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(CAM_VIEWS.overview.target);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.rotateSpeed = -0.62;
+    controls.zoomSpeed = 0.85;
+    controls.panSpeed = -0.55;
+    controls.minDistance = 0.65;
+    controls.maxDistance = 4.35;
+    controls.minPolarAngle = Math.PI * 0.20;
+    controls.maxPolarAngle = Math.PI * 0.68;
+    controls.update();
+
+    // =========================================================================
+    // 4. PHOTOGRAPHIC LIGHTING (3 REALISTIC MODES: SEARĂ, DIMINEAȚĂ, VEGHE)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xffd8a6, 0x160c06, 0.26);
+    scene.add(hemiLight);
+
+    const chandelierLight = new THREE.PointLight(0xffb463, 12.5, 11.5, 1.55);
+    chandelierLight.position.set(0.0, 3.82, 0.0);
+    chandelierLight.castShadow = true;
+    chandelierLight.shadow.mapSize.set(1024, 1024);
+    chandelierLight.shadow.bias = -0.0012;
+    chandelierLight.shadow.radius = 4.0;
+    scene.add(chandelierLight);
+
+    let deskLampOn = true;
+    let deskLampShadeMat = null;
+    let sconceGlassMat = null;
+    const deskLampLight = new THREE.PointLight(0xffa644, 5.2, 5.4, 1.65);
+    deskLampLight.position.set(0.39, 1.15, 0.53);
+    deskLampLight.castShadow = true;
+    deskLampLight.shadow.mapSize.set(512, 512);
+    deskLampLight.shadow.bias = -0.0015;
+    scene.add(deskLampLight);
+
+    const sconceLeftLight = new THREE.PointLight(0xffae52, 3.8, 6.8, 1.65);
+    sconceLeftLight.position.set(-2.0, 2.15, -3.38);
+    scene.add(sconceLeftLight);
+
+    const sconceRightLight = new THREE.PointLight(0xffae52, 3.8, 6.8, 1.65);
+    sconceRightLight.position.set(2.0, 2.15, -3.38);
+    scene.add(sconceRightLight);
+
+    // Subtle picture lights illuminating King Carol I and Queen Elisabeth (Carmen Sylva)
+    const portraitLight = new THREE.SpotLight(0xffcb88, 2.8, 4.5, Math.PI * 0.28, 0.85, 1.5);
+    portraitLight.position.set(2.35, 2.85, -2.73);
+    portraitLight.target.position.set(3.32, 1.96, -2.73);
+    scene.add(portraitLight);
+    scene.add(portraitLight.target);
+
+    const portraitQueenLight = new THREE.SpotLight(0xffcb88, 2.8, 4.5, Math.PI * 0.28, 0.85, 1.5);
+    portraitQueenLight.position.set(2.35, 2.85, 2.73);
+    portraitQueenLight.target.position.set(3.32, 1.96, 2.73);
+    scene.add(portraitQueenLight);
+    scene.add(portraitQueenLight.target);
+
+    const secretPassageLight = new THREE.PointLight(0xff9636, 10.2, 7.5, 1.45);
+    secretPassageLight.position.set(-0.62, 2.02, -5.25);
+    secretPassageLight.castShadow = true;
+    secretPassageLight.shadow.mapSize.set(512, 512);
+    secretPassageLight.shadow.bias = -0.002;
+    scene.add(secretPassageLight);
+
+    const secretUpperLight = new THREE.PointLight(0xffb057, 4.5, 6.0, 1.5);
+    secretUpperLight.position.set(0.18, 3.45, -5.85);
+    scene.add(secretUpperLight);
+
+    const windowSunLight = new THREE.DirectionalLight(0x7c97c9, 0.42);
+    windowSunLight.position.set(6.8, 4.8, 0.35);
+    windowSunLight.target.position.set(-1.2, 0.6, -0.3);
+    windowSunLight.castShadow = true;
+    windowSunLight.shadow.mapSize.set(1024, 1024);
+    windowSunLight.shadow.camera.near = 1.0;
+    windowSunLight.shadow.camera.far = 14.0;
+    windowSunLight.shadow.camera.left = -4.2;
+    windowSunLight.shadow.camera.right = 4.2;
+    windowSunLight.shadow.camera.top = 4.2;
+    windowSunLight.shadow.camera.bottom = -3.0;
+    windowSunLight.shadow.bias = -0.001;
+    scene.add(windowSunLight);
+    scene.add(windowSunLight.target);
+
+    const windowBounceLight = new THREE.SpotLight(0xffe6b8, 0.0, 10.5, Math.PI * 0.36, 0.9, 1.4);
+    windowBounceLight.position.set(3.45, 3.25, 0.0);
+    windowBounceLight.target.position.set(-0.6, 0.4, 0.0);
+    scene.add(windowBounceLight);
+    scene.add(windowBounceLight.target);
+
+    const MOODS = {
+      evening: {
+        label: '🌙 Seară regală',
+        bg: new THREE.Color(0x080504),
+        fogColor: new THREE.Color(0x0d0806),
+        fogDensity: 0.034,
+        exposure: 1.08,
+        envIntensity: 0.52,
+        hemiSky: new THREE.Color(0xffd8a6),
+        hemiGround: new THREE.Color(0x160c06),
+        hemiInt: 0.25,
+        chandelierInt: 12.8,
+        deskLampInt: 5.4,
+        sconceInt: 3.9,
+        portraitInt: 2.8,
+        secretInt: 10.8,
+        sunColor: new THREE.Color(0x738ebe),
+        sunInt: 0.38,
+        windowBounceInt: 0.0,
+        stainedGlassEmissive: 0.30,
+        sconceEmissive: 3.2,
+      },
+      morning: {
+        label: '☀️ Dimineață',
+        bg: new THREE.Color(0x1b2026),
+        fogColor: new THREE.Color(0x211c17),
+        fogDensity: 0.017,
+        exposure: 1.18,
+        envIntensity: 0.82,
+        hemiSky: new THREE.Color(0xe6f0ff),
+        hemiGround: new THREE.Color(0x3a2617),
+        hemiInt: 0.72,
+        chandelierInt: 4.2,
+        deskLampInt: 1.8,
+        sconceInt: 1.2,
+        portraitInt: 1.8,
+        secretInt: 8.8,
+        sunColor: new THREE.Color(0xffe7bc),
+        sunInt: 3.3,
+        windowBounceInt: 15.5,
+        stainedGlassEmissive: 1.25,
+        sconceEmissive: 1.2,
+      },
+      vigil: {
+        label: '🕯️ Veghe nocturnă',
+        bg: new THREE.Color(0x040302),
+        fogColor: new THREE.Color(0x080503),
+        fogDensity: 0.046,
+        exposure: 1.04,
+        envIntensity: 0.22,
+        hemiSky: new THREE.Color(0x887058),
+        hemiGround: new THREE.Color(0x0a0604),
+        hemiInt: 0.08,
+        chandelierInt: 1.1,
+        deskLampInt: 7.2,
+        sconceInt: 0.35,
+        portraitInt: 1.2,
+        secretInt: 12.5,
+        sunColor: new THREE.Color(0x4b6491),
+        sunInt: 0.24,
+        windowBounceInt: 0.0,
+        stainedGlassEmissive: 0.18,
+        sconceEmissive: 0.4,
+      }
+    };
+
+    let currentMoodKey = 'evening';
+    const liveMood = { ...MOODS.evening,
+      bg: MOODS.evening.bg.clone(),
+      fogColor: MOODS.evening.fogColor.clone(),
+      hemiSky: MOODS.evening.hemiSky.clone(),
+      hemiGround: MOODS.evening.hemiGround.clone(),
+      sunColor: MOODS.evening.sunColor.clone(),
+    };
+    let stainedGlassMat = null;
+
+    // =========================================================================
+    // 5. ULTRA-SUBTLE DUST MOTES
+    // =========================================================================
+    function createDustTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+      grad.addColorStop(0.0, 'rgba(210, 190, 160, 0.65)');
+      grad.addColorStop(1.0, 'rgba(200, 180, 150, 0.0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const dustCount = 110;
+    const dustPositions = new Float32Array(dustCount * 3);
+    const dustSpeeds = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 5.8;
+      dustPositions[i * 3 + 1] = 0.5 + Math.random() * 4.2;
+      dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 6.6;
+      dustSpeeds[i * 3] = (Math.random() - 0.5) * 0.015;
+      dustSpeeds[i * 3 + 1] = 0.007 + Math.random() * 0.012;
+      dustSpeeds[i * 3 + 2] = (Math.random() - 0.5) * 0.015;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({
+      map: createDustTexture(),
+      size: 0.015,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    })));
+
+    // =========================================================================
+    // 6. LOAD `peles_library.glb?v=4` & REGISTER INTERACTIVE 3D OBJECTS
+    // =========================================================================
+    let secretDoor = null;
+    let triggerBook = null;
+    let globeSphere = null;
+    let gramophoneRecord = null;
+    let clockPendulum = null;
+    let clockHandHour = null;
+    let clockHandMinute = null;
+
+    const interactiveMeshes = [];
+    let isDoorOpen = false;
+    let doorProgress = 0;
+    let doorTarget = 0;
+    let triggerTilt = 0;
+    let triggerTarget = 0;
+    let globeSpinVel = 0.0;
+    let inStairClimbView = false;
+    const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(-85);
+
+    let camAnim = {
+      active: false,
+      t: 0,
+      duration: 1.55,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+    };
+
+    function startCameraGlide(endPos, endTarget, duration = 1.55) {
+      camAnim.active = true;
+      camAnim.t = 0;
+      camAnim.duration = duration;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.copy(endPos);
+      camAnim.startTarget.copy(controls.target);
+      camAnim.endTarget.copy(endTarget);
+    }
+
+    controls.addEventListener('start', () => { camAnim.active = false; });
+
+    const loaderEl = document.getElementById('loader');
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderStatus = document.getElementById('loader-status');
+
+    const gltfLoader = new GLTFLoader();
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+    gltfLoader.load(
+      './peles_library.glb?v=5',
+      (gltf) => {
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            const hasVCol = Boolean(obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color);
+
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if (hasVCol) {
+                  m.vertexColors = true;
+                  m.needsUpdate = true;
+                }
+                ['map', 'normalMap', 'roughnessMap'].forEach((k) => {
+                  if (m[k]) {
+                    m[k].anisotropy = maxAniso;
+                    m[k].needsUpdate = true;
+                  }
+                });
+                if (m.normalMap && m.normalScale) {
+                  if (m.name === 'Mat_CarvedPanel' || m.name === 'Mat_LeatherDark') {
+                    m.normalScale.set(1.35, 1.35);
+                  }
+                }
+                if (m.name === 'Mat_StainedGlass') {
+                  stainedGlassMat = m;
+                  m.emissive = new THREE.Color(0xd8c39b);
+                  m.emissiveIntensity = MOODS.evening.stainedGlassEmissive;
+                }
+                if (m.name === 'Mat_LampShade') deskLampShadeMat = m;
+                if (m.name === 'Mat_SconceGlass') sconceGlassMat = m;
+                if (m.name === 'Mat_Brass' || m.name === 'Mat_BrassAged' || m.name === 'Mat_GoldAccent') {
+                  m.envMapIntensity = 1.45;
+                }
+              });
+            }
+          }
+
+          if (obj.name === 'SecretDoor') secretDoor = obj;
+          if (obj.name === 'TriggerBook') triggerBook = obj;
+          if (obj.name === 'RoyalGlobe_Sphere') globeSphere = obj;
+          if (obj.name === 'GramophoneRecord') gramophoneRecord = obj;
+          if (obj.name === 'ClockPendulum') clockPendulum = obj;
+          if (obj.name === 'ClockHand_Hour') clockHandHour = obj;
+          if (obj.name === 'ClockHand_Minute') clockHandMinute = obj;
+
+          if (obj.name === 'DeskLamp') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'lamp' }); });
+          }
+          if (obj.name === 'OpenBook') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'journal' }); });
+          }
+          if (obj.name === 'SealedLetter') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'letter' }); });
+          }
+          if (obj.name === 'MapRomania1900') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'map' }); });
+          }
+          if (obj.name === 'GrandfatherClock') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'clock' }); });
+          }
+          if (obj.name === 'RoyalGlobe_Sphere') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'globe' }); });
+          }
+          if (obj.name === 'RoyalGramophone') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'gramophone' }); });
+          }
+          if (obj.name === 'RoyalPortrait_Carol') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'portrait' }); });
+          }
+          if (obj.name === 'RoyalPortrait_Elisabeta') {
+            obj.traverse((c) => { if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'queen' }); });
+          }
+        });
+
+        if (triggerBook) {
+          triggerBook.traverse((c) => {
+            if (c.isMesh) interactiveMeshes.push({ mesh: c, type: 'triggerBook' });
+          });
+        }
+        if (secretDoor) {
+          secretDoor.traverse((c) => {
+            if (c.isMesh && (!triggerBook || !triggerBook.getObjectById(c.id))) {
+              interactiveMeshes.push({ mesh: c, type: 'door' });
+            }
+          });
+        }
+
+        scene.add(model);
+        loaderBar.style.width = '100%';
+        setTimeout(() => loaderEl.classList.add('hidden'), 320);
+      },
+      (xhr) => {
+        if (xhr.lengthComputable) {
+          const pct = Math.min(98, Math.round((xhr.loaded / xhr.total) * 100));
+          loaderBar.style.width = pct + '%';
+          loaderStatus.textContent = t().loaderProgress(pct);
+        }
+      },
+      (err) => {
+        console.error('Eroare la încărcarea peles_library.glb:', err);
+        loaderStatus.textContent = t().loaderError;
+      }
+    );
+
+    // =========================================================================
+    // 7. JOURNAL OF KING CAROL I
+    // =========================================================================
+    const JOURNAL_PAGES = [
+      {
+        date: 'Sinaia · 15 august 1883',
+        title: 'Lumina electrică la Peleș',
+        text: '„Astăzi uzina de pe pârâul Peleș a pus în mișcare dinamo-urile noastre. În bibliotecă și în holul de onoare s-au aprins primele lămpi electrice cu incandescență — o premieră între castelele Europei. Lemnul de nuc sculptat și coloanele torsadate capătă o căldură cu totul aparte.”'
+      },
+      {
+        date: 'Sinaia · 12 octombrie 1894',
+        title: 'Biblioteca și cele 30.000 de volume',
+        text: '„Am așezat pe galeria superioară noile ediții princeps sosite de la Leipzig și Paris. Fiecare volum legat în piele cu foiță de aur păstrează o fărâmă din istoria lumii; aici, între aceste rafturi, găsesc liniștea necesară pentru hotărârile țării.”'
+      },
+      {
+        date: 'Sinaia · 4 noiembrie 1898',
+        title: 'Ușa secretă din raftul de nord',
+        text: '„Meșterii au desăvârșit balamalele ascunse ale corpului central din biblioteca de nord. Este suficient să înclini ușor volumul vișiniu de pe raftul mijlociu pentru ca întreaga bibliotecă să se deschidă fără zgomot către scara privată ce urcă spre apartamente.”'
+      },
+      {
+        date: 'Sinaia · 18 mai 1900',
+        title: 'Ecouri de vals din Salonul de Muzică',
+        text: '„Din salonul alăturat răzbate discret valsul lui Ivanovici, «Valurile Dunării», cântat la pian. Soarele apune peste Bucegi, iar umbrele adânci se aștern tăcute peste covorul oriental și biroul de lucru.”'
+      }
+    ];
+
+    let journalPageIdx = 0;
+    let activeDocMode = null; // 'letter' | 'map' | null
+    let activeHotspotId = null;
+    const journalModal = document.getElementById('journal-modal');
+    const journalDate = document.getElementById('journal-date');
+    const journalTitle = document.getElementById('journal-title');
+    const journalText = document.getElementById('journal-text');
+    const journalPageNum = document.getElementById('journal-page-num');
+    const journalPrev = document.getElementById('journal-prev');
+    const journalNext = document.getElementById('journal-next');
+
+    function renderJournalPage() {
+      const pages = t().journalPages;
+      const p = pages[journalPageIdx];
+      journalDate.textContent = p.date;
+      journalTitle.textContent = p.title;
+      journalText.textContent = p.text;
+      document.getElementById('journal-sig').textContent = t().journalSig;
+      journalPrev.textContent = t().journalPrev;
+      journalNext.textContent = t().journalNext;
+      journalPageNum.textContent = t().journalPageNum(journalPageIdx + 1, pages.length);
+      journalPrev.disabled = journalPageIdx === 0;
+      journalNext.disabled = journalPageIdx === pages.length - 1;
+    }
+
+    function openJournal() {
+      closeInfoCard();
+      renderJournalPage();
+      journalModal.classList.add('open');
+      audio.playPageTurn();
+      markSecret('journal');
+    }
+
+    function closeJournal() { journalModal.classList.remove('open'); }
+    document.getElementById('journal-close').addEventListener('click', closeJournal);
+    journalModal.addEventListener('click', (e) => { if (e.target === journalModal) closeJournal(); });
+
+    // Confidential Wax-Sealed Royal Letter & 1900 Romania Map Modal Logic
+    const docModal = document.getElementById('doc-modal');
+    const docBadge = document.getElementById('doc-badge');
+    const docTitle = document.getElementById('doc-title');
+    const docBody = document.getElementById('doc-body');
+    const docSig = document.getElementById('doc-sig');
+    const docMapImg = document.getElementById('doc-map-img');
+
+    function renderDocModal() {
+      if (!activeDocMode) return;
+      const d = activeDocMode === 'letter' ? t().letterDoc : t().mapDoc;
+      docBadge.textContent = d.badge;
+      docTitle.textContent = d.title;
+      docBody.textContent = d.body;
+      docSig.textContent = d.sig;
+      docMapImg.classList.toggle('visible', activeDocMode === 'map');
+    }
+
+    function openSealedLetter() {
+      closeInfoCard();
+      closeJournal();
+      activeDocMode = 'letter';
+      renderDocModal();
+      docModal.classList.add('open');
+      audio.playWaxSealOpen();
+      markSecret('letter');
+    }
+
+    function openRomaniaMap1900() {
+      closeInfoCard();
+      closeJournal();
+      activeDocMode = 'map';
+      renderDocModal();
+      docModal.classList.add('open');
+      audio.playPageTurn();
+      markSecret('map');
+    }
+
+    function inspectGrandfatherClock() {
+      closeInfoCard();
+      startCameraGlide(CAM_VIEWS.clock.pos, CAM_VIEWS.clock.target, 1.35);
+      audio.playClockBellChime();
+      markSecret('clock');
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      showToast(t().toasts.clockStrike(hh, mm));
+    }
+
+    document.getElementById('doc-close').addEventListener('click', () => { activeDocMode = null; docModal.classList.remove('open'); });
+    docModal.addEventListener('click', (e) => { if (e.target === docModal) { activeDocMode = null; docModal.classList.remove('open'); } });
+    journalPrev.addEventListener('click', () => {
+      if (journalPageIdx > 0) { journalPageIdx--; renderJournalPage(); audio.playPageTurn(); }
+    });
+    journalNext.addEventListener('click', () => {
+      if (journalPageIdx < t().journalPages.length - 1) { journalPageIdx++; renderJournalPage(); audio.playPageTurn(); }
+    });
+
+    // =========================================================================
+    // 8. 5 HISTORICAL HOTSPOTS
+    // =========================================================================
+    const HOTSPOTS = [
+      {
+        id: 1,
+        title: 'Ușa secretă a lui Carol I',
+        kicker: 'Pasaj discret · Peretele de Nord',
+        body: 'Ascunsă între coloanele torsadate din nuc masiv, ușa-bibliotecă îi permitea regelui Carol I să se retragă discret către apartamentele private fără a traversa saloanele oficiale.',
+        pos: new THREE.Vector3(0.0, 1.55, -3.62),
+        camPos: new THREE.Vector3(-0.35, 1.62, -0.85),
+        camTarget: new THREE.Vector3(0.0, 1.40, -3.85),
+        openDoorIfNeeded: false,
+      },
+      {
+        id: 2,
+        title: 'Biblioteca Regală & Galeria Sculptată',
+        kicker: 'Neo-Renaștere Germană · 30.000 de volume',
+        body: 'Coloanele torsadate în spirală și tăbliile sculptate în basorelief cu frunze de acant încadrează peste 30.000 de volume rare, ediții princeps și manuscrise legate în piele cu foiță de aur.',
+        pos: new THREE.Vector3(-2.42, 3.45, -0.45),
+        camPos: new THREE.Vector3(0.45, 2.15, 1.15),
+        camTarget: new THREE.Vector3(-2.65, 3.10, -0.45),
+        openDoorIfNeeded: false,
+      },
+      {
+        id: 3,
+        title: 'Primul castel electrificat din Europa',
+        kicker: 'Uzina electrică proprie · 1883',
+        body: 'Castelul Peleș avea încă din 1883 propria uzină electrică pe pârâul Peleș. Poți aprinde sau stinge direct lampa de pe birou ori comuta în modul „Veghe nocturnă”.',
+        pos: new THREE.Vector3(1.98, 2.16, -3.55),
+        camPos: new THREE.Vector3(0.85, 2.02, -0.95),
+        camTarget: new THREE.Vector3(2.00, 2.05, -3.72),
+        openDoorIfNeeded: false,
+      },
+      {
+        id: 4,
+        title: 'Biroul de lucru al regelui',
+        kicker: 'Cabinet regal · Manuscrise și hărți',
+        body: 'Pe tăblia din piele verde cu bordură aurită se află Jurnalul lui Carol I (click pentru a-l citi), călimara, lupa din alamă și globul geografic de la 1900.',
+        pos: new THREE.Vector3(0.95, 1.18, 0.35),
+        camPos: CAM_VIEWS.desk.pos.clone(),
+        camTarget: CAM_VIEWS.desk.target.clone(),
+        openDoorIfNeeded: false,
+      },
+      {
+        id: 5,
+        title: 'Scara secretă în spirală',
+        kicker: 'Legătură privată · Apartamentele regale',
+        body: 'În spatele raftului mobil urcă o scară în spirală din lemn de nuc, luminată discret de o aplică de perete, care leagă biblioteca de etajul privat al regelui.',
+        pos: new THREE.Vector3(0.12, 1.48, -5.20),
+        camPos: CAM_VIEWS.threshold.pos.clone(),
+        camTarget: CAM_VIEWS.threshold.target.clone(),
+        openDoorIfNeeded: true,
+      },
+    ];
+
+    const hotspotsLayer = document.getElementById('hotspots-layer');
+    const infoCard = document.getElementById('info-card');
+    let hotspotsVisible = true;
+
+    const hotspotElements = HOTSPOTS.map((hs) => {
+      const btn = document.createElement('button');
+      btn.className = 'hotspot-pin';
+      btn.textContent = hs.id;
+      const hsTr = t().hotspots[hs.id];
+      btn.title = hsTr.title;
+      btn.setAttribute('aria-label', hsTr.title);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectHotspot(hs);
+      });
+      hotspotsLayer.appendChild(btn);
+      return { hs, el: btn };
+    });
+
+    function renderHotspotCard() {
+      if (!activeHotspotId) return;
+      const hsTr = t().hotspots[activeHotspotId];
+      if (!hsTr) return;
+      document.getElementById('card-kicker').textContent = hsTr.kicker;
+      document.getElementById('card-title').textContent = hsTr.title;
+      document.getElementById('card-body').textContent = hsTr.body;
+    }
+
+    function selectHotspot(hs) {
+      activeHotspotId = hs.id;
+      renderHotspotCard();
+      infoCard.classList.add('open');
+      hotspotElements.forEach(({ hs: item, el }) => el.classList.toggle('active', item.id === hs.id));
+      audio.playHotspotChime();
+      inStairClimbView = false;
+      if (hs.openDoorIfNeeded && !isDoorOpen) setSecretDoorState(true, false);
+      startCameraGlide(hs.camPos, hs.camTarget, 1.35);
+    }
+
+    function closeInfoCard() {
+      activeHotspotId = null;
+      infoCard.classList.remove('open');
+      hotspotElements.forEach(({ el }) => el.classList.remove('active'));
+    }
+    document.getElementById('card-close').addEventListener('click', closeInfoCard);
+
+    // =========================================================================
+    // 9. UI ACTIONS, EXPLORER DRAWER & WALTZ CONTROLS
+    // =========================================================================
+    const btnDoor = document.getElementById('btn-door');
+    const btnClimb = document.getElementById('btn-climb');
+    const btnMood = document.getElementById('btn-mood');
+    const btnHotspots = document.getElementById('btn-hotspots');
+    const btnReset = document.getElementById('btn-reset');
+    const btnAudio = document.getElementById('btn-audio');
+    const musicIndicator = document.getElementById('music-indicator');
+    const interactHint = document.getElementById('interact-hint');
+    const drawer = document.getElementById('explorer-drawer');
+    const menuToggleTop = document.getElementById('menu-toggle-top');
+
+    menuToggleTop.addEventListener('click', () => {
+      const open = drawer.classList.toggle('open');
+      menuToggleTop.setAttribute('aria-expanded', String(open));
+    });
+
+    function getMoodLabel(key) {
+      if (key === 'morning') return t().moodMorning;
+      if (key === 'vigil') return t().moodVigil;
+      return t().moodEvening;
+    }
+
+    function syncAudioUI() {
+      const playing = audio.enabled && audio.waltzPlaying;
+      const trackTitle = t().waltzTitles[audio.waltzKey];
+      btnAudio.textContent = audio.enabled ? t().btnAudioOn : t().btnAudioOff;
+      btnAudio.classList.toggle('active-toggle', audio.enabled);
+      musicIndicator.textContent = `🎵 ${trackTitle}`;
+      musicIndicator.classList.toggle('playing', playing);
+      document.getElementById('waltz-ivanovici').classList.toggle('active-item', playing && audio.waltzKey === 'ivanovici');
+      document.getElementById('waltz-strauss').classList.toggle('active-item', playing && audio.waltzKey === 'strauss');
+    }
+
+    function setMood(moodKey) {
+      currentMoodKey = moodKey;
+      btnMood.textContent = getMoodLabel(moodKey);
+      ['evening', 'morning', 'vigil'].forEach((k) => {
+        document.getElementById('mood-' + k).classList.toggle('active-item', k === moodKey);
+      });
+    }
+
+    function setSecretDoorState(open, moveCamera = true) {
+      isDoorOpen = open;
+      doorTarget = isDoorOpen ? 1 : 0;
+      triggerTarget = isDoorOpen ? 1 : 0;
+      if (!isDoorOpen) inStairClimbView = false;
+
+      btnDoor.textContent = isDoorOpen ? t().btnDoorClose : t().btnDoorOpen;
+      audio.playSecretDoorSound(isDoorOpen);
+      if (isDoorOpen) markSecret('door');
+
+      if (moveCamera) {
+        const v = isDoorOpen ? CAM_VIEWS.threshold : CAM_VIEWS.overview;
+        startCameraGlide(v.pos, v.target, 1.65);
+      }
+    }
+
+    function toggleDeskLamp() {
+      deskLampOn = !deskLampOn;
+      audio.playLampSwitch();
+      if (deskLampShadeMat) deskLampShadeMat.emissiveIntensity = deskLampOn ? 2.8 : 0.05;
+      markSecret('lamp');
+      showToast(deskLampOn ? t().toasts.lampOn : t().toasts.lampOff);
+    }
+
+    function spinGlobe() {
+      globeSpinVel = 4.8;
+      audio.playGlobeSpin();
+      markSecret('globe');
+    }
+
+    function activateGramophone(nextTrack = null) {
+      if (nextTrack) {
+        audio.startWaltz(nextTrack);
+      } else if (!audio.enabled || !audio.waltzPlaying) {
+        audio.startWaltz(audio.waltzKey);
+      } else {
+        const other = audio.waltzKey === 'ivanovici' ? 'strauss' : 'ivanovici';
+        audio.startWaltz(other);
+      }
+      syncAudioUI();
+      markSecret('waltz');
+      showToast(t().toasts.waltzPlaying(t().waltzTitles[audio.waltzKey]));
+    }
+
+    function climbSecretStairs() {
+      closeInfoCard();
+      inStairClimbView = true;
+      markSecret('stairs');
+      if (!isDoorOpen) {
+        setSecretDoorState(true, false);
+        setTimeout(() => startCameraGlide(CAM_VIEWS.stairs.pos, CAM_VIEWS.stairs.target, 1.85), 550);
+      } else {
+        startCameraGlide(CAM_VIEWS.stairs.pos, CAM_VIEWS.stairs.target, 1.65);
+      }
+    }
+
+    function applyLanguage(lang) {
+      currentLang = (lang === 'en') ? 'en' : 'ro';
+      localStorage.setItem('peles_lang', currentLang);
+      const tr = t();
+
+      document.documentElement.lang = currentLang;
+      document.title = tr.pageTitle;
+      document.getElementById('lang-ro').classList.toggle('active', currentLang === 'ro');
+      document.getElementById('lang-en').classList.toggle('active', currentLang === 'en');
+
+      document.getElementById('loader-title').textContent = tr.loaderTitle;
+      document.getElementById('header-title').textContent = tr.headerTitle;
+      secretsCounterEl.textContent = tr.secretsCounter(discoveredSecrets.size);
+      document.getElementById('walk-hint').textContent = tr.walkHint;
+      document.getElementById('menu-toggle-label').textContent = tr.menuToggle;
+
+      document.getElementById('dh-mechanisms').textContent = tr.dhMechanisms;
+      document.getElementById('dh-views').textContent = tr.dhViews;
+      document.getElementById('dh-mood').textContent = tr.dhMood;
+      document.getElementById('dh-music').textContent = tr.dhMusic;
+      document.getElementById('dh-secrets').textContent = tr.dhSecrets;
+
+      document.getElementById('m-trigger').textContent = tr.mTrigger;
+      document.getElementById('m-letter').textContent = tr.mLetter;
+      document.getElementById('m-map').textContent = tr.mMap;
+      document.getElementById('m-journal').textContent = tr.mJournal;
+      document.getElementById('m-clock').textContent = tr.mClock;
+      document.getElementById('m-lamp').textContent = tr.mLamp;
+      document.getElementById('m-globe').textContent = tr.mGlobe;
+      document.getElementById('m-gramophone').textContent = tr.mGramophone;
+
+      document.getElementById('v-overview').textContent = tr.vOverview;
+      document.getElementById('v-threshold').textContent = tr.vThreshold;
+      document.getElementById('v-stairs').textContent = tr.vStairs;
+      document.getElementById('v-gallery').textContent = tr.vGallery;
+      document.getElementById('v-desk').textContent = tr.vDesk;
+      document.getElementById('v-clock').textContent = tr.vClock;
+      document.getElementById('v-portrait').textContent = tr.vPortrait;
+      document.getElementById('v-queen').textContent = tr.vQueen;
+
+      document.getElementById('mood-evening').textContent = tr.moodEvening;
+      document.getElementById('mood-morning').textContent = tr.moodMorning;
+      document.getElementById('mood-vigil').textContent = tr.moodVigilLong;
+
+      document.getElementById('waltz-ivanovici').textContent = tr.waltzIvanoviciBtn;
+      document.getElementById('waltz-strauss').textContent = tr.waltzStraussBtn;
+      document.getElementById('waltz-mute').textContent = tr.waltzMuteBtn;
+
+      Object.entries(SECRET_CHECKS).forEach(([key, meta]) => {
+        const el = document.getElementById(meta.id);
+        if (el) {
+          const done = discoveredSecrets.has(key);
+          el.textContent = `${done ? '✦' : '◇'} ${tr.secretsShort[key]}`;
+        }
+      });
+
+      btnDoor.textContent = isDoorOpen ? tr.btnDoorClose : tr.btnDoorOpen;
+      btnClimb.textContent = tr.btnClimb;
+      btnMood.textContent = getMoodLabel(currentMoodKey);
+      btnHotspots.textContent = hotspotsVisible ? tr.btnHotspotsOn : tr.btnHotspotsOff;
+      btnReset.textContent = tr.btnReset;
+      syncAudioUI();
+
+      hotspotElements.forEach(({ hs, el }) => {
+        const hsTr = tr.hotspots[hs.id];
+        if (hsTr) {
+          el.title = hsTr.title;
+          el.setAttribute('aria-label', hsTr.title);
+        }
+      });
+
+      if (infoCard.classList.contains('open')) renderHotspotCard();
+      if (journalModal.classList.contains('open')) renderJournalPage();
+      if (docModal.classList.contains('open')) renderDocModal();
+    }
+
+    document.getElementById('lang-toggle').addEventListener('click', () => {
+      applyLanguage(currentLang === 'ro' ? 'en' : 'ro');
+    });
+
+    // Bottom bar bindings
+    btnDoor.addEventListener('click', () => setSecretDoorState(!isDoorOpen, true));
+    btnClimb.addEventListener('click', climbSecretStairs);
+    btnMood.addEventListener('click', () => {
+      const order = ['evening', 'morning', 'vigil'];
+      const next = order[(order.indexOf(currentMoodKey) + 1) % order.length];
+      setMood(next);
+    });
+    btnHotspots.addEventListener('click', () => {
+      hotspotsVisible = !hotspotsVisible;
+      btnHotspots.classList.toggle('active-toggle', hotspotsVisible);
+      btnHotspots.textContent = hotspotsVisible ? t().btnHotspotsOn : t().btnHotspotsOff;
+      if (!hotspotsVisible) closeInfoCard();
+    });
+    btnReset.addEventListener('click', () => {
+      closeInfoCard();
+      inStairClimbView = false;
+      startCameraGlide(CAM_VIEWS.overview.pos, CAM_VIEWS.overview.target, 1.25);
+    });
+    btnAudio.addEventListener('click', () => {
+      const on = audio.toggleMaster();
+      syncAudioUI();
+      if (on) markSecret('waltz');
+    });
+
+    // Explorer Drawer bindings
+    document.getElementById('m-trigger').addEventListener('click', () => setSecretDoorState(!isDoorOpen, true));
+    document.getElementById('m-letter').addEventListener('click', () => {
+      startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+      openSealedLetter();
+    });
+    document.getElementById('m-map').addEventListener('click', () => {
+      startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+      openRomaniaMap1900();
+    });
+    document.getElementById('m-journal').addEventListener('click', () => {
+      startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+      openJournal();
+    });
+    document.getElementById('m-clock').addEventListener('click', inspectGrandfatherClock);
+    document.getElementById('m-lamp').addEventListener('click', toggleDeskLamp);
+    document.getElementById('m-globe').addEventListener('click', () => {
+      startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.15);
+      spinGlobe();
+    });
+    document.getElementById('m-gramophone').addEventListener('click', () => {
+      startCameraGlide(new THREE.Vector3(-0.95, 1.35, 0.95), new THREE.Vector3(-2.15, 0.85, -0.15), 1.25);
+      activateGramophone();
+    });
+
+    document.getElementById('v-overview').addEventListener('click', () => { inStairClimbView = false; startCameraGlide(CAM_VIEWS.overview.pos, CAM_VIEWS.overview.target, 1.35); });
+    document.getElementById('v-threshold').addEventListener('click', () => {
+      inStairClimbView = false;
+      if (!isDoorOpen) setSecretDoorState(true, false);
+      startCameraGlide(CAM_VIEWS.threshold.pos, CAM_VIEWS.threshold.target, 1.45);
+    });
+    document.getElementById('v-stairs').addEventListener('click', climbSecretStairs);
+    document.getElementById('v-gallery').addEventListener('click', () => { inStairClimbView = false; startCameraGlide(CAM_VIEWS.gallery.pos, CAM_VIEWS.gallery.target, 1.55); });
+    document.getElementById('v-desk').addEventListener('click', () => { inStairClimbView = false; startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.35); });
+    document.getElementById('v-clock').addEventListener('click', inspectGrandfatherClock);
+    document.getElementById('v-portrait').addEventListener('click', () => { inStairClimbView = false; startCameraGlide(CAM_VIEWS.portrait.pos, CAM_VIEWS.portrait.target, 1.45); });
+    document.getElementById('v-queen').addEventListener('click', () => {
+      inStairClimbView = false;
+      startCameraGlide(CAM_VIEWS.queen.pos, CAM_VIEWS.queen.target, 1.45);
+      showToast(t().toasts.queenPortrait);
+    });
+
+    document.getElementById('mood-evening').addEventListener('click', () => setMood('evening'));
+    document.getElementById('mood-morning').addEventListener('click', () => setMood('morning'));
+    document.getElementById('mood-vigil').addEventListener('click', () => setMood('vigil'));
+
+    document.getElementById('waltz-ivanovici').addEventListener('click', () => activateGramophone('ivanovici'));
+    document.getElementById('waltz-strauss').addEventListener('click', () => activateGramophone('strauss'));
+    document.getElementById('waltz-mute').addEventListener('click', () => {
+      audio.enabled = false;
+      audio.stopWaltzOnly();
+      audio.stopAmbience();
+      syncAudioUI();
+    });
+
+    // Raycasting
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function getHoveredInteraction(e) {
+      if (interactiveMeshes.length === 0) return null;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes.map((i) => i.mesh), false);
+      if (hits.length === 0) return null;
+      return interactiveMeshes.find((i) => i.mesh === hits[0].object) || null;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      const item = getHoveredInteraction(e);
+      if (!item) return;
+
+      if (item.type === 'triggerBook' || item.type === 'door') {
+        setSecretDoorState(!isDoorOpen, true);
+      } else if (item.type === 'lamp') {
+        toggleDeskLamp();
+      } else if (item.type === 'globe') {
+        spinGlobe();
+      } else if (item.type === 'journal') {
+        startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+        openJournal();
+      } else if (item.type === 'letter') {
+        startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+        openSealedLetter();
+      } else if (item.type === 'map') {
+        startCameraGlide(CAM_VIEWS.desk.pos, CAM_VIEWS.desk.target, 1.0);
+        openRomaniaMap1900();
+      } else if (item.type === 'clock') {
+        inspectGrandfatherClock();
+      } else if (item.type === 'gramophone') {
+        activateGramophone();
+      } else if (item.type === 'portrait') {
+        startCameraGlide(CAM_VIEWS.portrait.pos, CAM_VIEWS.portrait.target, 1.25);
+        showToast(t().toasts.carolPortrait);
+      } else if (item.type === 'queen') {
+        startCameraGlide(CAM_VIEWS.queen.pos, CAM_VIEWS.queen.target, 1.25);
+        showToast(t().toasts.queenPortrait);
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const item = getHoveredInteraction(e);
+      renderer.domElement.style.cursor = item ? 'pointer' : 'grab';
+      interactHint.classList.toggle('visible', Boolean(item));
+      if (item) {
+        interactHint.textContent = t().hints[item.type] || '';
+        interactHint.style.left = `${e.clientX}px`;
+        interactHint.style.top = `${Math.max(54, e.clientY - 34)}px`;
+      }
+    });
+
+    // Apply initial language on startup
+    applyLanguage(currentLang);
+
+    // =========================================================================
+    // 10. FIRST-PERSON WALKING (WASD / ARROWS) & ANIMATION LOOP
+    // =========================================================================
+    const keysPressed = new Set();
+    const WALK_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeJournal();
+        docModal.classList.remove('open');
+        closeInfoCard();
+        drawer.classList.remove('open');
+        return;
+      }
+      if (WALK_KEYS.has(e.code)) {
+        if (e.code.startsWith('Arrow')) e.preventDefault();
+        keysPressed.add(e.code);
+        camAnim.active = false;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysPressed.delete(e.code);
+    });
+    window.addEventListener('blur', () => keysPressed.clear());
+
+    const walkForward = new THREE.Vector3();
+    const walkRight = new THREE.Vector3();
+    const walkMove = new THREE.Vector3();
+    const clockWorldPos = new THREE.Vector3(-3.28, 1.5, 0.0);
+    let walkPhase = 0.0;
+    let lastPendulumHalfSec = -1;
+
+    function updateKeyboardWalk(dt) {
+      let fwd = 0;
+      let str = 0;
+      if (keysPressed.has('KeyW') || keysPressed.has('ArrowUp')) fwd += 1;
+      if (keysPressed.has('KeyS') || keysPressed.has('ArrowDown')) fwd -= 1;
+      if (keysPressed.has('KeyD') || keysPressed.has('ArrowRight')) str += 1;
+      if (keysPressed.has('KeyA') || keysPressed.has('ArrowLeft')) str -= 1;
+      if (fwd === 0 && str === 0) return;
+
+      camera.getWorldDirection(walkForward);
+      walkForward.y = 0;
+      if (walkForward.lengthSq() < 1e-5) return;
+      walkForward.normalize();
+      walkRight.crossVectors(walkForward, camera.up).normalize();
+
+      const sprint = (keysPressed.has('ShiftLeft') || keysPressed.has('ShiftRight')) ? 1.55 : 1.0;
+      const speed = 2.05 * sprint * dt;
+
+      walkMove.set(0, 0, 0)
+        .addScaledVector(walkForward, fwd)
+        .addScaledVector(walkRight, str);
+      if (walkMove.lengthSq() > 1.0) walkMove.normalize();
+      walkMove.multiplyScalar(speed);
+
+      const prevX = camera.position.x;
+      const prevZ = camera.position.z;
+      camera.position.add(walkMove);
+      clampCameraInsideRoom();
+
+      // Apply exact clamped delta to OrbitControls target so look direction stays rock-steady!
+      const dx = camera.position.x - prevX;
+      const dz = camera.position.z - prevZ;
+      controls.target.x += dx;
+      controls.target.z += dz;
+
+      // Subtle natural human step sway at eye level
+      walkPhase += dt * 8.5 * sprint;
+      const bob = Math.sin(walkPhase) * 0.0045;
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y + bob, 0.65, 4.75);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y + bob, 0.4, 4.6);
+    }
+
+    const clock = new THREE.Clock();
+    const tmpProj = new THREE.Vector3();
+
+    function easeInOutCubic(x) {
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function clampCameraInsideRoom() {
+      // Bookshelves, Solomonic columns, curtains & Grandfather Clock extend inward to:
+      //   West: X = -3.08, East: X = +3.14, North: Z = -3.72, South: Z = +3.72.
+      // Upper gallery walkway & upper shelves extend inward to:
+      //   West: X = -2.38, North: Z = -2.98, South: Z = +2.98 (for Y > 2.30).
+      // Keeping >= 0.50m margin from all book spines makes clipping behind books impossible!
+      const p = camera.position;
+      const prevPosX = p.x;
+      const prevPosY = p.y;
+      const prevPosZ = p.z;
+
+      p.y = THREE.MathUtils.clamp(p.y, 0.85, 4.45);
+
+      const canEnterPassage = isDoorOpen && doorProgress > 0.65;
+      if (canEnterPassage && p.z < -3.12) {
+        if (p.z < -4.30) {
+          // Inside the secret spiral staircase chamber behind the North wall
+          p.x = THREE.MathUtils.clamp(p.x, -0.76, 0.88);
+          p.y = THREE.MathUtils.clamp(p.y, 0.85, 3.55);
+          p.z = THREE.MathUtils.clamp(p.z, -5.35, -3.12);
+        } else {
+          // Passing strictly through the SecretDoor threshold (never behind flanking North bookshelves!)
+          p.x = THREE.MathUtils.clamp(p.x, -0.28, 0.34);
+          p.y = THREE.MathUtils.clamp(p.y, 0.85, 2.18);
+          p.z = THREE.MathUtils.clamp(p.z, -5.35, 3.12);
+        }
+      } else {
+        // Main library interior: tighter safe envelope when elevated near upper gallery overhang
+        if (p.y > 2.28) {
+          p.x = THREE.MathUtils.clamp(p.x, -2.18, 2.58);
+          p.z = THREE.MathUtils.clamp(p.z, -2.52, 2.52);
+        } else {
+          p.x = THREE.MathUtils.clamp(p.x, -2.52, 2.58);
+          p.z = THREE.MathUtils.clamp(p.z, -3.12, 3.12);
+        }
+      }
+
+      // If camera was pushed inward by a wall boundary during orbit/zoom, shift target slightly
+      // only if camera & target would otherwise collapse too close together
+      const dx = p.x - prevPosX;
+      const dy = p.y - prevPosY;
+      const dz = p.z - prevPosZ;
+      if (p.distanceToSquared(controls.target) < 0.36) {
+        controls.target.x += dx;
+        controls.target.y += dy;
+        controls.target.z += dz;
+      }
+
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -3.1, 3.25);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.45, 4.4);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, canEnterPassage ? -6.1 : -3.65, 3.3);
+    }
+
+    function updateLightingMood(dt, elapsed) {
+      const tgt = MOODS[currentMoodKey];
+      const k = Math.min(1, dt * 3.0);
+      const flicker = 1.0 + Math.sin(elapsed * 5.1) * 0.01 + Math.sin(elapsed * 11.3) * 0.005;
+
+      liveMood.bg.lerp(tgt.bg, k);
+      liveMood.fogColor.lerp(tgt.fogColor, k);
+      liveMood.hemiSky.lerp(tgt.hemiSky, k);
+      liveMood.hemiGround.lerp(tgt.hemiGround, k);
+      liveMood.sunColor.lerp(tgt.sunColor, k);
+
+      const lerpNum = (a, b) => a + (b - a) * k;
+      liveMood.fogDensity = lerpNum(liveMood.fogDensity, tgt.fogDensity);
+      liveMood.exposure = lerpNum(liveMood.exposure, tgt.exposure);
+      liveMood.envIntensity = lerpNum(liveMood.envIntensity, tgt.envIntensity);
+      liveMood.hemiInt = lerpNum(liveMood.hemiInt, tgt.hemiInt);
+      liveMood.chandelierInt = lerpNum(liveMood.chandelierInt, tgt.chandelierInt);
+      liveMood.deskLampInt = lerpNum(liveMood.deskLampInt, tgt.deskLampInt);
+      liveMood.sconceInt = lerpNum(liveMood.sconceInt, tgt.sconceInt);
+      liveMood.portraitInt = lerpNum(liveMood.portraitInt, tgt.portraitInt);
+      liveMood.secretInt = lerpNum(liveMood.secretInt, tgt.secretInt);
+      liveMood.sunInt = lerpNum(liveMood.sunInt, tgt.sunInt);
+      liveMood.windowBounceInt = lerpNum(liveMood.windowBounceInt, tgt.windowBounceInt);
+      liveMood.stainedGlassEmissive = lerpNum(liveMood.stainedGlassEmissive, tgt.stainedGlassEmissive);
+      liveMood.sconceEmissive = lerpNum(liveMood.sconceEmissive, tgt.sconceEmissive);
+
+      scene.background.copy(liveMood.bg);
+      scene.fog.color.copy(liveMood.fogColor);
+      scene.fog.density = liveMood.fogDensity;
+      renderer.toneMappingExposure = liveMood.exposure;
+      scene.environmentIntensity = liveMood.envIntensity;
+
+      hemiLight.color.copy(liveMood.hemiSky);
+      hemiLight.groundColor.copy(liveMood.hemiGround);
+      hemiLight.intensity = liveMood.hemiInt;
+
+      chandelierLight.intensity = liveMood.chandelierInt * flicker;
+      const desiredDesk = deskLampOn ? liveMood.deskLampInt * flicker : 0.0;
+      deskLampLight.intensity += (desiredDesk - deskLampLight.intensity) * Math.min(1, dt * 10);
+
+      sconceLeftLight.intensity = liveMood.sconceInt * flicker;
+      sconceRightLight.intensity = liveMood.sconceInt * flicker;
+      portraitLight.intensity = liveMood.portraitInt;
+      portraitQueenLight.intensity = liveMood.portraitInt;
+      secretPassageLight.intensity = liveMood.secretInt * (0.97 + 0.03 * Math.sin(elapsed * 4.1));
+
+      windowSunLight.color.copy(liveMood.sunColor);
+      windowSunLight.intensity = liveMood.sunInt;
+      windowBounceLight.intensity = liveMood.windowBounceInt;
+
+      if (stainedGlassMat) stainedGlassMat.emissiveIntensity = liveMood.stainedGlassEmissive;
+      if (sconceGlassMat) sconceGlassMat.emissiveIntensity = liveMood.sconceEmissive;
+    }
+
+    function updateHotspotPositions() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (const { hs, el } of hotspotElements) {
+        const hiddenByDoor = hs.id === 5 && doorProgress < 0.35;
+        if (!hotspotsVisible || hiddenByDoor) {
+          el.classList.add('hidden-pin');
+          continue;
+        }
+        tmpProj.copy(hs.pos).project(camera);
+        if (tmpProj.z > 1.0) {
+          el.classList.add('hidden-pin');
+          continue;
+        }
+        const x = (tmpProj.x * 0.5 + 0.5) * w;
+        const y = (-tmpProj.y * 0.5 + 0.5) * h;
+        const onScreen = x > 20 && x < w - 20 && y > 20 && y < h - 20;
+        el.classList.toggle('hidden-pin', !onScreen);
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      if (triggerBook) {
+        triggerTilt += (triggerTarget - triggerTilt) * Math.min(1, dt * 8.0);
+        triggerBook.rotation.x = triggerTilt * 0.42;
+      }
+      if (secretDoor) {
+        if (Math.abs(doorTarget - doorProgress) > 0.0005) {
+          const dir = Math.sign(doorTarget - doorProgress);
+          doorProgress = THREE.MathUtils.clamp(doorProgress + dir * dt * 0.72, 0, 1);
+          secretDoor.rotation.y = easeInOutCubic(doorProgress) * DOOR_OPEN_ANGLE;
+        }
+      }
+
+      if (globeSphere && globeSpinVel > 0.002) {
+        globeSphere.rotation.y += globeSpinVel * dt;
+        globeSpinVel *= Math.pow(0.28, dt);
+      }
+
+      // Spin the 78-RPM gramophone record whenever the 1900 waltz is playing!
+      if (gramophoneRecord && audio.enabled && audio.waltzPlaying) {
+        gramophoneRecord.rotation.y -= dt * 4.2;
+      }
+
+      // Royal Grandfather Clock: real-time hands + physical 1-second brass pendulum + spatial tick-tock!
+      if (clockPendulum) {
+        clockPendulum.rotation.x = Math.sin(elapsed * Math.PI) * 0.135;
+        const halfSec = Math.floor(elapsed);
+        if (halfSec !== lastPendulumHalfSec) {
+          lastPendulumHalfSec = halfSec;
+          const distToClock = camera.position.distanceTo(clockWorldPos);
+          const vol = THREE.MathUtils.clamp(1.18 - distToClock / 6.2, 0.12, 1.0);
+          audio.playClockTick(halfSec % 2 === 0, vol);
+        }
+      }
+      if (clockHandHour && clockHandMinute) {
+        const now = new Date();
+        const mins = now.getMinutes() + now.getSeconds() / 60;
+        const hrs = (now.getHours() % 12) + mins / 60;
+        clockHandMinute.rotation.x = -(mins / 60) * Math.PI * 2;
+        clockHandHour.rotation.x = -(hrs / 12) * Math.PI * 2;
+      }
+
+      updateKeyboardWalk(dt);
+
+      if (camAnim.active) {
+        camAnim.t += dt / camAnim.duration;
+        if (camAnim.t >= 1) {
+          camAnim.t = 1;
+          camAnim.active = false;
+        }
+        const k = easeInOutCubic(camAnim.t);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, k);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, k);
+      }
+
+      controls.update();
+      clampCameraInsideRoom();
+
+      const posArr = dustGeo.attributes.position.array;
+      for (let i = 0; i < dustCount; i++) {
+        const i3 = i * 3;
+        posArr[i3] += dustSpeeds[i3] * dt + Math.sin(elapsed * 0.5 + i) * 0.0002;
+        posArr[i3 + 1] += dustSpeeds[i3 + 1] * dt;
+        posArr[i3 + 2] += dustSpeeds[i3 + 2] * dt;
+        if (posArr[i3 + 1] > 4.9) posArr[i3 + 1] = 0.45;
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+
+      updateLightingMood(dt, elapsed);
+      photoGradePass.uniforms.uTime.value = elapsed;
+
+      composer.render();
+      updateHotspotPositions();
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      composer.setSize(window.innerWidth, window.innerHeight);
+      bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
